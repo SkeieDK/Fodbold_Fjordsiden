@@ -1,0 +1,11 @@
+# Spillernavne og gemte hold - personoplysninger, må ikke i git.
+# Skabelon uden rigtige navne: playerNames.example.js
+playerNames.js
+Fjordsiden_*.json
+teams_rosters*.json
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
