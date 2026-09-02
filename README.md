@@ -37,7 +37,12 @@ venstre hjørne, bag spillerne. **Fjern logoer** ruller tilbage til
 
 ## Gem en opstilling per kamp
 
-Skriv et navn — fx `Freja ude` — og tryk **Gem**. Hele holdkortet gemmes:
+Skriv et navn — fx `Freja ude` — og tryk **Gem**. Bruger du et navn der findes
+i forvejen, skifter knappen til **Overskriv**, og du bliver spurgt inden den
+gamle erstattes. Henter du en opstilling frem, står navnet allerede i feltet,
+så du kan rette holdet og gemme oven i den samme.
+
+Hele holdkortet gemmes:
 de elleve på banen, bænken, reserverne, formationen, banestilen, trøjefarven
 og sponsorlogoerne. Der kan ligge så mange opstillinger du vil, én per kamp,
 og de vises med den nyeste øverst.

@@ -64,6 +64,15 @@ body > div[style*="display: flex"] {
   background: #005fa3;
 }
 
+/* Gem-knappen skifter farve når den vil erstatte en gemt opstilling. */
+#save-lineup-btn.overskriv {
+  background: #b9761b;
+}
+
+#save-lineup-btn.overskriv:hover {
+  background: #8f5a12;
+}
+
 .kampinfo-group label, .logo-upload-group label {
   color: #e0e0e0;
   font-size: 0.95em;

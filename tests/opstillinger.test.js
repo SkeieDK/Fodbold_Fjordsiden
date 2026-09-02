@@ -103,6 +103,57 @@ module.exports = async function () {
     check('der er stadig kun én med det navn', w.eval('Object.keys(readOpstillinger()).length') === 1);
   }
 
+  section('Opstillinger: knappen viser at der overskrives');
+  {
+    const { w, d } = boot();
+    const knap = d.getElementById('save-lineup-btn');
+    const felt = d.getElementById('lineup-name');
+    const skriv = v => { felt.value = v; felt.dispatchEvent(new w.Event('input')); };
+
+    check('knappen hedder Gem fra start', knap.textContent === 'Gem', knap.textContent);
+    saetHoldOp(w);
+    gem(w, d, 'Freja ude');
+    check('knappen skifter til Overskriv efter gemning', knap.textContent === 'Overskriv', knap.textContent);
+    check('knappen er markeret', knap.classList.contains('overskriv'));
+
+    skriv('Hjemme mod Aalborg');
+    check('nyt navn giver Gem igen', knap.textContent === 'Gem', knap.textContent);
+    skriv('Freja ude');
+    check('kendt navn giver Overskriv', knap.textContent === 'Overskriv', knap.textContent);
+    skriv('  Freja ude  ');
+    check('mellemrum omkring navnet tæller ikke med', knap.textContent === 'Overskriv', knap.textContent);
+    skriv('');
+    check('tomt felt giver Gem', knap.textContent === 'Gem' && !knap.classList.contains('overskriv'));
+
+    skriv('Freja ude');
+    d.getElementById('lineup-select').value = 'Freja ude';
+    w.__confirm = true;
+    d.getElementById('delete-lineup-btn').click();
+    check('knappen falder tilbage til Gem når opstillingen slettes',
+      knap.textContent === 'Gem', knap.textContent);
+  }
+
+  section('Opstillinger: bekræftelsen fortæller hvad der erstattes');
+  {
+    const gammel = {
+      'Freja ude': {
+        navn: 'Freja ude', gemt: '2026-09-02T19:00:00.000Z', formation: '442', fieldStyle: 'classic',
+        lineup: Array.from({ length: 11 }, (_, i) => ({ id: '', firstName: '', surName: '', nickname: '', image: '', number: i + 1 })),
+        bench: [], reserves: []
+      }
+    };
+    const { w, d } = boot({ storage: { opstillinger: JSON.stringify(gammel) } });
+    let spurgt = '';
+    w.confirm = besked => { spurgt = besked; return true; };
+    saetHoldOp(w);
+    gem(w, d, 'Freja ude');
+    check('der spørges inden der overskrives', spurgt !== '', spurgt);
+    check('navnet nævnes', /Freja ude/.test(spurgt), spurgt);
+    check('datoen for den gamle nævnes', /2\. september/.test(spurgt), spurgt);
+    check('den nye er gemt', w.eval("readOpstillinger()['Freja ude'].lineup[0].id") === 'kamilla',
+      w.eval("readOpstillinger()['Freja ude'].lineup[0].id"));
+  }
+
   section('Opstillinger: navn er påkrævet');
   {
     const { w, d } = boot();

@@ -1000,6 +1000,29 @@ function anvendOpstilling(data) {
   loadPlayers();
 }
 
+// "Gemt 2. september" til bekræftelsen, så man kan se hvad man overskriver.
+function gemtHvornaar(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('da-DK', { day: 'numeric', month: 'long' });
+}
+
+// Knappen skifter til "Overskriv" når navnet allerede findes, så det er
+// tydeligt hvad der sker, inden man trykker.
+function opdaterGemKnap() {
+  const knap = document.getElementById('save-lineup-btn');
+  const felt = document.getElementById('lineup-name');
+  if (!knap || !felt) return;
+  const navn = felt.value.trim();
+  const findes = navn !== '' && (navn in readOpstillinger());
+  knap.textContent = findes ? 'Overskriv' : 'Gem';
+  knap.classList.toggle('overskriv', findes);
+  knap.title = findes
+    ? 'Erstatter den gemte opstilling "' + navn + '"'
+    : 'Gemmer opstillingen under det navn der står i feltet';
+}
+
 function gemOpstilling() {
   const navn = document.getElementById('lineup-name').value.trim();
   if (!navn) {
@@ -1007,9 +1030,12 @@ function gemOpstilling() {
     return;
   }
   const alle = readOpstillinger();
-  if ((navn in alle) && !confirm(
-    'Der findes allerede en opstilling der hedder "' + navn + '".\n\nSkal den overskrives?')) {
-    return;
+  if (navn in alle) {
+    const naar = gemtHvornaar(alle[navn].gemt);
+    if (!confirm('Der findes allerede en opstilling der hedder "' + navn + '"'
+      + (naar ? ', gemt ' + naar : '') + '.\n\nSkal den erstattes af den du har nu?')) {
+      return;
+    }
   }
   alle[navn] = opstillingFraAppen(navn);
   if (!writeJSON(OPSTILLINGER_KEY, alle)) return;
@@ -1057,6 +1083,7 @@ function opdaterOpstillingsListe(valgt) {
   select.innerHTML = '<option value="">Hent opstilling...</option>'
     + navne.map(n => '<option value="' + tekst(n) + '">' + tekst(n) + '</option>').join('');
   select.value = valgt && navne.includes(valgt) ? valgt : '';
+  opdaterGemKnap();
 }
 
 // Tidligere gemte appen én enkelt opstilling uden navn. Tag den med over.
@@ -1139,6 +1166,7 @@ document.getElementById('lineup-select').onchange = function() {
 document.getElementById('lineup-name').onkeydown = function(e) {
   if (e.key === 'Enter') gemOpstilling();
 };
+document.getElementById('lineup-name').addEventListener('input', opdaterGemKnap);
 
 document.getElementById('export-lineups-btn').onclick = function() {
   const alle = readOpstillinger();
