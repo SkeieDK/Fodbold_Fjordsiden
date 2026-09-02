@@ -1,62 +1,58 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="da">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width">
-  <title>Custom Lineup Builder</title>
+  <title>Holdopstilling – Fjordsiden</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- Field style selector -->
+<!-- Baggrund, formation og udseende -->
 <div class="controls-container">
   <div class="field-style-group">
-    <span class="field-style-label">Field Style:</span>
-    <label><input type="radio" name="field-style" value="classic" checked> Classic</label>
-    <label><input type="radio" name="field-style" value="modern-diagonal"> Modern Diagonal</label>
-    <label><input type="radio" name="field-style" value="realistic-vertical"> Realistic Vertical</label>
-    <label><input type="radio" name="field-style" value="checkerboard"> Checkerboard</label>
+    <span class="field-style-label">Banestil:</span>
+    <label><input type="radio" name="field-style" value="classic" checked> Klassisk</label>
+    <label><input type="radio" name="field-style" value="modern-diagonal"> Diagonal</label>
+    <label><input type="radio" name="field-style" value="realistic-vertical"> Lodrette striber</label>
+    <label><input type="radio" name="field-style" value="checkerboard"> Ternet</label>
     <label><input type="radio" name="field-style" value="radial"> Radial</label>
-    <label><input type="radio" name="field-style" value="flat"> Flat</label>
-    <label><input type="radio" name="field-style" value="realistic-image"> Realistic Image</label>
+    <label><input type="radio" name="field-style" value="flat"> Ensfarvet</label>
+    <label><input type="radio" name="field-style" value="realistic-image"> Foto af bane</label>
   </div>
   <div class="formation-group">
-    <span class="formation-label">Formation:</span>
-    <label><input type="radio" name="formation" value="442" checked> 4-4-2</label>
-    <label><input type="radio" name="formation" value="433"> 4-3-3</label>
-    <label><input type="radio" name="formation" value="433-2"> 4-3-3 (2)</label>
-    <label><input type="radio" name="formation" value="352"> 3-5-2</label>
-    <label><input type="radio" name="formation" value="343"> 3-4-3</label>
-    <label><input type="radio" name="formation" value="451"> 4-5-1</label>
+    <label class="formation-label" for="formation-select">Formation:</label>
+    <!-- Valgmulighederne fyldes ud fra formations.js -->
+    <select id="formation-select"></select>
   </div>
   <div class="jersey-upload-group">
-    <label>Jersey Color: <input type="color" id="jersey-color-picker" value="#0084ff"></label>
-    <label>Jersey Image: <input type="file" id="jersey-upload" accept="image/*"></label>
-    <button id="remove-jersey-img" style="display:none;">Remove Jersey Image</button>
+    <label>Trøjefarve: <input type="color" id="jersey-color-picker" value="#0084ff"></label>
+    <label>Trøjebillede: <input type="file" id="jersey-upload" accept="image/*"></label>
+    <button id="remove-jersey-img" style="display:none;">Fjern trøjebillede</button>
   </div>
   <div class="logo-upload-group">
-    <label>Logos: <input type="file" id="logo-upload" accept="image/*" multiple></label>
+    <label>Logoer: <input type="file" id="logo-upload" accept="image/*" multiple></label>
     <div id="logo-preview"></div>
   </div>
   <div class="roster-group">
-    <input type="text" id="roster-name" placeholder="Team name..." maxlength="30">
-    <button id="save-roster-btn">Save Team</button>
-    <select id="roster-select"><option value="">Load Team...</option></select>
-    <button id="delete-roster-btn">Delete Team</button>
-    <button id="export-rosters-btn">Export Teams</button>
+    <input type="text" id="roster-name" placeholder="Holdnavn..." maxlength="30">
+    <button id="save-roster-btn">Gem hold</button>
+    <select id="roster-select"><option value="">Hent hold...</option></select>
+    <button id="delete-roster-btn">Slet hold</button>
+    <button id="export-rosters-btn">Eksportér hold</button>
     <input type="file" id="import-rosters-input" accept="application/json" style="display:none;">
-    <button id="import-rosters-btn">Import Teams</button>
+    <button id="import-rosters-btn">Importér hold</button>
   </div>
-  <button id="save-lineup-btn" class="save-btn">Save Lineup</button>
-  <button id="load-lineup-btn" class="load-btn">Load Lineup</button>
+  <button id="save-lineup-btn" class="save-btn">Gem opstilling</button>
+  <button id="load-lineup-btn" class="load-btn">Hent opstilling</button>
 </div>
 
 <div style="display: flex; justify-content: center; align-items: flex-start; gap: 4px;">
   <div id="bench-reserve-panel" style="width: 120px; min-width: 100px; display: flex; flex-direction: column; align-items: center;">
-    <!-- Bench/reserves placeres her af JS -->
+    <!-- Bænk og reserver placeres her af JS -->
   </div>
   <div class="field-container classic">
     <!-- Skift sponsor ved at lægge et nyt billede ind som billeder/sponsor.png -->
-    <img class="sponsor-logo" src="billeder/sponsor.png" alt="Sponsor Logo"
+    <img class="sponsor-logo" src="billeder/sponsor.png" alt="Sponsorlogo"
          onerror="this.style.display='none';">
     <div class="field"></div>
   </div>
@@ -64,6 +60,6 @@
 
 <script src="playerNames.js" defer></script>
 <script src="formations.js" defer></script>
-<script src="lineup.js" defer></script>  
+<script src="lineup.js" defer></script>
 </body>
 </html>

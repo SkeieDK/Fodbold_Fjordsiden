@@ -4,6 +4,9 @@ playerNames.js
 Fjordsiden_*.json
 teams_rosters*.json
 
+# Afhængigheder (kun til test - selve appen kører uden)
+node_modules/
+
 # OS / editor
 Thumbs.db
 desktop.ini

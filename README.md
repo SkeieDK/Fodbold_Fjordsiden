@@ -1,0 +1,72 @@
+# Holdopstilling – Fjordsiden
+
+Værktøj til at sætte holdet op før kamp, vise det til spillerne og dele det
+videre. Ren HTML, CSS og JavaScript — ingen byggeproces og ingen server.
+
+## Kom i gang
+
+Spillertruppen ligger i `playerNames.js`, som **ikke** er i git, fordi det er
+rigtige spilleres navne. Første gang:
+
+```powershell
+Copy-Item playerNames.example.js playerNames.js
+```
+
+Skriv truppen ind i filen og åbn `formation.html` i en browser. Det er det hele.
+
+Hver spiller skal have et `id`, der er unikt og aldrig ændres — det er nøglen
+appen bruger til at holde styr på hvem der er på holdet, og hvem der er
+markeret ikke til rådighed. Ændrer du et id, mister den spiller sin status.
+
+## Sådan bruges det
+
+Træk spillere fra **Spillertrup** ud på banen, bænken eller reserverne.
+Slip en spiller tilbage i Spillertrup-panelet for at tage hende af holdet.
+Dobbeltklik på en spiller for at skifte navn, kælenavn, nummer eller billede.
+
+Spillere der allerede er på holdet vises nedtonet med et grønt flueben og kan
+ikke trækkes ind igen. Det lille ✕ i hjørnet af et spillerkort markerer hende
+**ikke til rådighed** — er hun på holdet, bliver hun samtidig taget af pladsen.
+Den markering huskes i browseren, indtil du fjerner den igen.
+
+Bænken har tre pladser, svarende til seriefodbold.
+
+## Tilføj en formation
+
+Formationerne står i `formations.js`. En ny formation er én linje, hvor
+`lines` beskriver holdet bagfra og frem — første tal er målmanden. Summen
+skal være 11:
+
+```js
+{ key: '4231', label: '4-2-3-1', lines: [1, 4, 2, 3, 1] },
+```
+
+Dropdownen og optegningen følger automatisk med.
+
+Skal spillerne i en kæde ikke stå på snorlige række, kan `finjuster` rykke
+dem enkeltvis. Nøglen er pladsen talt fra målmanden (0), og der angives et ryk
+i procent af banen — `dy > 0` trækker tilbage mod eget mål, `dx > 0` rykker
+til højre. Se `4-3-3 (6-8-10)` som eksempel.
+
+## Tests
+
+```powershell
+npm install
+npm test
+```
+
+Testene starter appen i en jsdom-browser og klikker sig igennem den, præcis
+som en bruger ville. `npm install` henter kun jsdom, som bruges til test —
+selve appen kører uden afhængigheder.
+
+## Filerne
+
+| Fil | Indhold |
+| --- | --- |
+| `formation.html` | Siden og kontrolpanelet |
+| `lineup.js` | Al logik: optegning, træk og slip, spiller-editor, gem/hent |
+| `formations.js` | Formationerne |
+| `playerNames.js` | Spillertruppen (ikke i git) |
+| `styles.css` | Udseende |
+| `billeder/sponsor.png` | Sponsorlogo — læg et nyt billede med samme navn for at skifte |
+| `tests/` | Testsuiten |

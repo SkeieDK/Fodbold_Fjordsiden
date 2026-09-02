@@ -305,3 +305,127 @@ select {
 .sponsor-logo-multi {
 max-width: 200px;
 }
+
+/* --- Spillertrup-panelet --- */
+
+.roster-title {
+  font-weight: bold;
+  color: #fff;
+  margin: 8px 0 2px 0;
+}
+
+.roster-summary {
+  font-size: 0.8em;
+  color: #9aa4b2;
+  margin-bottom: 10px;
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+  justify-items: center;
+}
+
+.roster-player {
+  /* relative, ikke static: badge og knap placeres absolut inde i kortet */
+  position: relative;
+  width: 95px;
+  max-width: 95px;
+  margin-bottom: 0;
+  padding: 4px 0 2px 0;
+  background: #23272f;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px #0002;
+  cursor: grab;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.roster-player:hover {
+  border-color: #3a4150;
+}
+
+/* Knappen der slår "ikke til rådighed" til og fra. */
+.roster-player .avail-toggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  line-height: 1;
+  font-size: 11px;
+  border: none;
+  border-radius: 50%;
+  background: #00000055;
+  color: #8b94a3;
+  cursor: pointer;
+  /* Altid synlig, men diskret - ellers kan man ikke finde den på en tablet uden hover. */
+  opacity: 0.35;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.roster-player:hover .avail-toggle,
+.roster-player .avail-toggle:focus-visible {
+  opacity: 1;
+}
+
+.roster-player .avail-toggle:hover {
+  background: #c0392b;
+  color: #fff;
+}
+
+/* Grøn markering på trøjen når spilleren allerede er på holdet. */
+.roster-player .used-badge {
+  position: absolute;
+  top: 2px;
+  left: 20px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: bold;
+  color: #fff;
+  background: #2e9e4f;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0006;
+}
+
+/* På holdet: nedtonet og låst. */
+.roster-player.is-used {
+  opacity: 0.45;
+  cursor: default;
+  background: #1b1e24;
+}
+
+.roster-player.is-used:hover {
+  border-color: transparent;
+}
+
+/* Ikke til rådighed: rød og låst. */
+.roster-player.is-unavailable {
+  opacity: 0.5;
+  cursor: default;
+  background: #2a1d1d;
+  border-color: #7a2f2f;
+}
+
+.roster-player.is-unavailable .name {
+  text-decoration: line-through;
+  color: #e6a2a2;
+}
+
+.roster-player.is-unavailable .jersey {
+  filter: grayscale(1);
+}
+
+/* Den røde knap bliver stående når status er slået til. */
+.roster-player.is-unavailable .avail-toggle {
+  opacity: 1;
+  background: #c0392b;
+  color: #fff;
+}

@@ -1,0 +1,12 @@
+{
+  "name": "fodbold-fjordsiden",
+  "version": "1.0.0",
+  "description": "Holdopstillingsværktøj til Fjordsiden",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "jsdom": "^30.0.1"
+  }
+}

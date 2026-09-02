@@ -1,10 +1,11 @@
 // --- playerData.js ---
 // Handles player data, swap logic, and utility functions
 
-// FORMATIONS ligger i formations.js og læses via window.FORMATIONS
+// Formationerne ligger i formations.js og læses via window.formationLines()
 
 // Pre-defined lineup (edit once, then reuse)
 const lineup = Array.from({length: 11}, (_, i) => ({
+  id: '',
   firstName: '',
   surName: '',
   nickname: '',
@@ -14,16 +15,189 @@ const lineup = Array.from({length: 11}, (_, i) => ({
   y: 0
 }));
 
-let bench = [
-  { name: "Bench 1", number: 12 },
-  { name: "Bench 2", number: 13 },
-  { name: "Bench 3", number: 14 },
-  { name: "Bench 4", number: 15 }
-];
-let reserves = [
-  { name: "Reserve 1", number: 16 },
-  { name: "Reserve 2", number: 17 }
-];
+// Seriefodbold: tre udskiftere på bænken.
+const ANTAL_BAENK = 3;
+const ANTAL_RESERVER = 2;
+
+function tomBaenkeplads(i, number) {
+  return { name: `Bænk ${i + 1}`, number: number != null ? number : 12 + i };
+}
+
+function tomReserveplads(i, number) {
+  return { name: `Reserve ${i + 1}`, number: number != null ? number : 12 + ANTAL_BAENK + i };
+}
+
+let bench = Array.from({ length: ANTAL_BAENK }, (_, i) => tomBaenkeplads(i));
+let reserves = Array.from({ length: ANTAL_RESERVER }, (_, i) => tomReserveplads(i));
+
+// --- Browserens lager ---
+// Alt går gennem de her to, så en fyldt kvote eller ødelagte data hverken
+// vælter appen eller fejler i stilhed.
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const vaerdi = JSON.parse(raw);
+    return vaerdi === null || vaerdi === undefined ? fallback : vaerdi;
+  } catch {
+    return fallback;
+  }
+}
+
+// Returnerer false hvis der ikke kunne gemmes - så kalderen kan lade være
+// med at melde "gemt!" til en træner der intet fik gemt.
+function writeJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    alert('Kunne ikke gemme — browserens lager er fyldt op.\n\n'
+      + 'Det skyldes oftest store spillerbilleder. Prøv at fjerne nogle billeder, '
+      + 'eller eksportér holdene til en fil i stedet.');
+    return false;
+  }
+}
+
+// Til rene tekstværdier, hvor JSON kun ville komplicere formatet.
+function readText(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeText(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Kun et objekt duer som holdliste; alt andet behandles som tomt.
+function readRosters() {
+  const v = readJSON('rosters', {});
+  return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+}
+
+// --- Billeder ---
+// Uploads skaleres ned inden de gemmes. Et telefonfoto fylder ~4 MB som
+// base64 og æder hele lagerkvoten på én gang.
+
+const MAKS_SPILLERBILLEDE = 300;
+const MAKS_TROEJEBILLEDE = 200;
+const MAKS_LOGO = 400;
+
+function beregnSkalering(bredde, hoejde, maks) {
+  const stoerst = Math.max(bredde || 0, hoejde || 0);
+  if (!stoerst || stoerst <= maks) return 1;
+  return maks / stoerst;
+}
+
+// Falder tilbage til originalen hvis browseren ikke kan tegne på et canvas.
+function laesBilledeSkaleret(file, maks, callback) {
+  const reader = new FileReader();
+  reader.onerror = function() { callback(null); };
+  reader.onload = function(evt) {
+    const original = evt.target.result;
+    const img = new Image();
+    let svaret = false;
+    const svar = data => { if (!svaret) { svaret = true; callback(data); } };
+    img.onerror = function() { svar(original); };
+    img.onload = function() {
+      try {
+        const skala = beregnSkalering(img.width, img.height, maks);
+        if (skala === 1) return svar(original);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * skala);
+        canvas.height = Math.round(img.height * skala);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return svar(original);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        svar(canvas.toDataURL('image/jpeg', 0.85));
+      } catch {
+        svar(original);
+      }
+    };
+    img.src = original;
+  };
+  reader.readAsDataURL(file);
+}
+
+// --- Spillerstatus ---
+// Hver spiller identificeres på sit id fra playerNames.js, ikke på navnet.
+// Navnesammenligning gik i stykker da efternavnene blev tomme ("Kam " != "Kam").
+
+const UNAVAILABLE_KEY = 'unavailablePlayers';
+
+// Tom streng betyder "ingen spiller" — f.eks. en ledig bænkeplads.
+function playerKey(p) {
+  if (!p) return '';
+  if (p.id) return p.id;
+  return ((p.firstName || '') + ' ' + (p.surName || '')).trim().toLowerCase();
+}
+
+function readUnavailable() {
+  const raw = readJSON(UNAVAILABLE_KEY, []);
+  return new Set(Array.isArray(raw) ? raw : []);
+}
+
+let unavailablePlayers = readUnavailable();
+
+function saveUnavailable() {
+  writeJSON(UNAVAILABLE_KEY, [...unavailablePlayers]);
+}
+
+function isUnavailable(p) {
+  const key = playerKey(p);
+  return key !== '' && unavailablePlayers.has(key);
+}
+
+// Hvem står allerede på banen, bænken eller som reserve?
+function getUsedPlayerKeys() {
+  const keys = new Set();
+  [...lineup, ...bench, ...reserves].forEach(p => {
+    const key = playerKey(p);
+    if (key !== '') keys.add(key);
+  });
+  return keys;
+}
+
+function emptyFieldSlot(p) {
+  return { id: '', firstName: '', surName: '', nickname: '', image: '', number: p.number, x: p.x || 0, y: p.y || 0 };
+}
+
+// Bruges når en spiller markeres "ikke til rådighed" mens hun står på holdet.
+function removePlayerFromTeam(key) {
+  if (key === '') return;
+  lineup.forEach((p, i) => {
+    if (playerKey(p) === key) lineup[i] = emptyFieldSlot(p);
+  });
+  bench.forEach((p, i) => {
+    if (playerKey(p) === key) bench[i] = tomBaenkeplads(i, p.number);
+  });
+  reserves.forEach((p, i) => {
+    if (playerKey(p) === key) reserves[i] = tomReserveplads(i, p.number);
+  });
+}
+
+function toggleAvailability(rosterPlayer) {
+  const key = playerKey(rosterPlayer);
+  if (key === '') return;
+  if (unavailablePlayers.has(key)) {
+    unavailablePlayers.delete(key);
+  } else {
+    unavailablePlayers.add(key);
+    // Ikke til rådighed betyder ikke på holdet.
+    removePlayerFromTeam(key);
+  }
+  saveUnavailable();
+  loadPlayers();
+}
 
 function swapPlayers(idx1, idx2) {
   const tmp = lineup[idx1];
@@ -88,10 +262,10 @@ function getAllUsedPlayerNames(excludeType = null, excludeIdx = null) {
 
 function renderJersey(jerseyDiv, number, image) {
   if (image) {
-    jerseyDiv.innerHTML = `<img src="${image}" alt="jersey" class="jersey-img"><span class="jersey-num">${number}</span>`;
+    jerseyDiv.innerHTML = `<img src="${image}" alt="trøje" class="jersey-img"><span class="jersey-num">${number}</span>`;
     jerseyDiv.style.backgroundColor = 'transparent';
   } else if (jerseyImageDataUrl) {
-    jerseyDiv.innerHTML = `<img src="${jerseyImageDataUrl}" alt="jersey" class="jersey-img"><span class="jersey-num">${number}</span>`;
+    jerseyDiv.innerHTML = `<img src="${jerseyImageDataUrl}" alt="trøje" class="jersey-img"><span class="jersey-num">${number}</span>`;
     jerseyDiv.style.backgroundColor = 'transparent';
   } else {
     jerseyDiv.innerHTML = number;
@@ -123,8 +297,9 @@ function loadPlayers() {
   const padY = pH * 0.4;
   const keeperYOffset = pH * 0.4;
   const usableH = height - padY * 2 - keeperYOffset;
-  let formationKey = document.querySelector('input[name="formation"]:checked')?.value || '442';
+  let formationKey = document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
   const lines = getFormationLines(formationKey);
+  const finjuster = getFormationFinjuster(formationKey);
   const totalLines = lines.length;
   const lineYs = [];
   for (let i = 0; i < totalLines; ++i) {
@@ -143,6 +318,11 @@ function loadPlayers() {
     line.forEach((playerIdx, i) => {
       let px = startX + i * (pW + gap) - pW / 2;
       let py = lineYs[lineIdx];
+      const ryk = finjuster[playerIdx];
+      if (ryk) {
+        px += (ryk.dx || 0) / 100 * width;
+        py += (ryk.dy || 0) / 100 * height;
+      }
       const player = lineup[playerIdx];
       player.x = px;
       player.y = py;
@@ -155,7 +335,7 @@ function loadPlayers() {
       playerDiv.dataset.playerIdx = playerIdx;
       playerDiv.innerHTML = `
         <div class="jersey"></div>
-        <div class="name">${player.nickname ? player.nickname : (`${player.firstName} ${player.surName}`.trim() || `Player ${playerIdx+1}`)}</div>
+        <div class="name">${player.nickname || `${player.firstName || ''} ${player.surName || ''}`.trim() || `Spiller ${playerIdx+1}`}</div>
       `;
       renderJersey(playerDiv.querySelector('.jersey'), player.number, player.image);
       playerDiv.ondragstart = function(e) {
@@ -175,6 +355,7 @@ function loadPlayers() {
         const fromBenchIdx = e.dataTransfer.getData('benchIdx');
         if (fromBenchIdx !== '' && fromBenchIdx !== null && !isNaN(+fromBenchIdx)) {
           lineup[playerIdx] = {
+            id: bench[+fromBenchIdx].id || '',
             firstName: bench[+fromBenchIdx].firstName,
             surName: bench[+fromBenchIdx].surName,
             nickname: bench[+fromBenchIdx].nickname || '',
@@ -183,13 +364,14 @@ function loadPlayers() {
             x: player.x,
             y: player.y
           };
-          bench[+fromBenchIdx] = { name: `Bench ${+fromBenchIdx+1}`, number: bench[+fromBenchIdx].number };
+          bench[+fromBenchIdx] = tomBaenkeplads(+fromBenchIdx, bench[+fromBenchIdx].number);
           loadPlayers();
           return;
         }
         const fromReserveIdx = e.dataTransfer.getData('reserveIdx');
         if (fromReserveIdx !== '' && fromReserveIdx !== null && !isNaN(+fromReserveIdx)) {
           lineup[playerIdx] = {
+            id: reserves[+fromReserveIdx].id || '',
             firstName: reserves[+fromReserveIdx].firstName,
             surName: reserves[+fromReserveIdx].surName,
             nickname: reserves[+fromReserveIdx].nickname || '',
@@ -198,7 +380,7 @@ function loadPlayers() {
             x: player.x,
             y: player.y
           };
-          reserves[+fromReserveIdx] = { name: `Reserve ${+fromReserveIdx+1}`, number: reserves[+fromReserveIdx].number };
+          reserves[+fromReserveIdx] = tomReserveplads(+fromReserveIdx, reserves[+fromReserveIdx].number);
           loadPlayers();
           return;
         }
@@ -206,6 +388,7 @@ function loadPlayers() {
         if (fromRosterIdx !== '' && fromRosterIdx !== null && !isNaN(+fromRosterIdx)) {
           const rosterPlayer = window.playerNameDatabase[+fromRosterIdx];
           lineup[playerIdx] = {
+            id: playerKey(rosterPlayer),
             firstName: rosterPlayer.firstName,
             surName: rosterPlayer.surName,
             nickname: rosterPlayer.nickname || '',
@@ -291,6 +474,7 @@ function renderBenchAndReserves() {
       if (fromRosterIdx !== '' && fromRosterIdx !== null && !isNaN(+fromRosterIdx)) {
         const rosterPlayer = window.playerNameDatabase[fromRosterIdx];
         bench[i] = {
+          id: playerKey(rosterPlayer),
           firstName: rosterPlayer.firstName,
           surName: rosterPlayer.surName,
           nickname: rosterPlayer.nickname || '',
@@ -360,6 +544,7 @@ function renderBenchAndReserves() {
       if (fromRosterIdx !== '' && fromRosterIdx !== null && !isNaN(+fromRosterIdx)) {
         const rosterPlayer = window.playerNameDatabase[fromRosterIdx];
         reserves[i] = {
+          id: playerKey(rosterPlayer),
           firstName: rosterPlayer.firstName,
           surName: rosterPlayer.surName,
           nickname: rosterPlayer.nickname || '',
@@ -397,74 +582,95 @@ function renderRosterPanel() {
   } else {
     rosterPanel.innerHTML = '';
   }
+  const usedKeys = getUsedPlayerKeys();
+  const roster = window.playerNameDatabase || [];
+  let antalLedige = 0, antalPaaHold = 0, antalUde = 0;
+  roster.forEach(p => {
+    if (usedKeys.has(playerKey(p))) antalPaaHold++;
+    else if (isUnavailable(p)) antalUde++;
+    else antalLedige++;
+  });
+
   const title = document.createElement('div');
+  title.className = 'roster-title';
   title.textContent = 'Spillertrup';
-  title.style.fontWeight = 'bold';
-  title.style.margin = '8px 0 8px 0';
-  title.style.color = '#fff';
   rosterPanel.appendChild(title);
-  // Grid container
-  let grid = document.createElement('div');
-  grid.style.display = 'grid';
-  grid.style.gridTemplateColumns = 'repeat(5, 1fr)';
-  grid.style.gap = '8px';
-  grid.style.width = '100%';
-  grid.style.justifyItems = 'center';
-  // Only show players not currently on field, bench, or reserves
-  const used = [...lineup, ...bench, ...reserves].map(p => (p.firstName||'')+ ' ' + (p.surName||''));
-  (window.playerNameDatabase || []).forEach((p, i) => {
-    const fullName = (p.firstName + ' ' + p.surName).trim();
-    if (used.includes(fullName)) return;
+
+  const summary = document.createElement('div');
+  summary.className = 'roster-summary';
+  summary.textContent = `${antalLedige} ledige · ${antalPaaHold} på hold · ${antalUde} ikke til rådighed`;
+  rosterPanel.appendChild(summary);
+
+  // Slip en spiller hvor som helst i panelet for at tage hende af holdet igen.
+  rosterPanel.ondragover = function(e) { e.preventDefault(); };
+  rosterPanel.ondrop = function(e) {
+    e.preventDefault();
+    const fromIdx = e.dataTransfer.getData('playerIdx');
+    if (fromIdx !== '' && fromIdx !== null && !isNaN(+fromIdx)) {
+      lineup[+fromIdx] = emptyFieldSlot(lineup[+fromIdx]);
+      loadPlayers();
+      return;
+    }
+    const fromBenchIdx = e.dataTransfer.getData('benchIdx');
+    if (fromBenchIdx !== '' && fromBenchIdx !== null && !isNaN(+fromBenchIdx)) {
+      bench[+fromBenchIdx] = tomBaenkeplads(+fromBenchIdx, bench[+fromBenchIdx].number);
+      loadPlayers();
+      return;
+    }
+    const fromReserveIdx = e.dataTransfer.getData('reserveIdx');
+    if (fromReserveIdx !== '' && fromReserveIdx !== null && !isNaN(+fromReserveIdx)) {
+      reserves[+fromReserveIdx] = tomReserveplads(+fromReserveIdx, reserves[+fromReserveIdx].number);
+      loadPlayers();
+      return;
+    }
+  };
+
+  // Hele truppen vises altid. Status styrer udseende og om hun kan trækkes.
+  const grid = document.createElement('div');
+  grid.className = 'roster-grid';
+  roster.forEach((p, i) => {
+    const key = playerKey(p);
+    const fullName = ((p.firstName || '') + ' ' + (p.surName || '')).trim();
+    const visningsnavn = p.nickname || fullName;
+    const paaHold = usedKeys.has(key);
+    const ude = isUnavailable(p);
+    const laast = paaHold || ude;
+
     const div = document.createElement('div');
-    div.className = 'player roster-player';
-    div.style.position = 'static';
-    div.style.marginBottom = '0px';
-    div.setAttribute('draggable', 'true');
-    div.style.cursor = 'pointer';
-    div.style.background = '#23272f';
-    div.style.borderRadius = '8px';
-    div.style.padding = '2px 0';
-    div.style.width = '95px';
-    div.style.maxWidth = '95px';
-    div.style.boxShadow = '0 1px 4px #0002';
+    div.className = 'player roster-player'
+      + (paaHold ? ' is-used' : '')
+      + (ude ? ' is-unavailable' : '');
+    div.dataset.rosterIdx = i;
+    div.setAttribute('draggable', laast ? 'false' : 'true');
+    div.title = paaHold
+      ? `${fullName} er allerede på holdet`
+      : ude
+        ? `${fullName} er ikke til rådighed`
+        : `Træk ${fullName} ud på banen, bænken eller reserver`;
     div.innerHTML = `
       <div class="jersey"></div>
-      <div class="name">${fullName}</div>
+      <div class="name">${visningsnavn}</div>
+      ${paaHold ? '<div class="used-badge" title="På holdet">✓</div>' : ''}
+      <button type="button" class="avail-toggle" draggable="false"
+              aria-pressed="${ude ? 'true' : 'false'}"
+              title="${ude ? 'Gør tilgængelig igen' : 'Marker som ikke til rådighed'}">✕</button>
     `;
     renderJersey(div.querySelector('.jersey'), '', p.image);
-    div.addEventListener('dragstart', function(e) {
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('rosterIdx', i);
-      if (div.querySelector('.jersey')) {
-        e.dataTransfer.setDragImage(div.querySelector('.jersey'), 20, 20);
-      }
+
+    div.querySelector('.avail-toggle').addEventListener('click', function(e) {
+      e.stopPropagation();
+      toggleAvailability(p);
     });
-    // Allow dropping bench/reserve/field players back to roster
-    div.addEventListener('dragover', function(e) { e.preventDefault(); });
-    div.addEventListener('drop', function(e) {
-      e.preventDefault();
-      // Remove from field
-      const fromIdx = e.dataTransfer.getData('playerIdx');
-      if (fromIdx !== '' && fromIdx !== null && !isNaN(+fromIdx)) {
-        lineup[fromIdx] = { firstName: '', surName: '', nickname: '', image: '', number: lineup[fromIdx].number, x: 0, y: 0 };
-        loadPlayers();
-        return;
-      }
-      // Remove from bench
-      const fromBenchIdx = e.dataTransfer.getData('benchIdx');
-      if (fromBenchIdx !== '' && fromBenchIdx !== null && !isNaN(+fromBenchIdx)) {
-        bench[fromBenchIdx] = { name: `Bench ${+fromBenchIdx+1}`, number: bench[fromBenchIdx].number };
-        loadPlayers();
-        return;
-      }
-      // Remove from reserves
-      const fromReserveIdx = e.dataTransfer.getData('reserveIdx');
-      if (fromReserveIdx !== '' && fromReserveIdx !== null && !isNaN(+fromReserveIdx)) {
-        reserves[fromReserveIdx] = { name: `Reserve ${+fromReserveIdx+1}`, number: reserves[fromReserveIdx].number };
-        loadPlayers();
-        return;
-      }
-    });
+
+    if (!laast) {
+      div.addEventListener('dragstart', function(e) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('rosterIdx', i);
+        if (div.querySelector('.jersey')) {
+          e.dataTransfer.setDragImage(div.querySelector('.jersey'), 20, 20);
+        }
+      });
+    }
     grid.appendChild(div);
   });
   rosterPanel.appendChild(grid);
@@ -474,23 +680,16 @@ function getPlayerDimensions() {
   return { width: 60, height: 80 };
 }
 
+// Formationerne er defineret i formations.js.
 function getFormationLines(formationKey) {
-  switch (formationKey) {
-    case '442':
-      return [[0], [1,2,3,4], [5,6,7,8], [9,10]];
-    case '433':
-      return [[0], [1,2,3,4], [5,6,7], [8,9,10]];
-    case '433-2':
-      return [[0], [1,2,3,4], [5,6], [7,8,9], [10]];
-    case '352':
-      return [[0], [1,2,3], [4,5,6,7,8], [9,10]];
-    case '343':
-      return [[0], [1,2,3], [4,5,6,7], [8,9,10]];
-    case '451':
-      return [[0], [1,2,3,4], [5,6,7,8,9], [10]];
-    default:
-      return [[0], [1,2,3,4], [5,6,7,8], [9,10]];
-  }
+  if (typeof window.formationLines === 'function') return window.formationLines(formationKey);
+  return [[0], [1,2,3,4], [5,6,7,8], [9,10]];
+}
+
+// Valgfri ryk pr. spiller, til formationer hvor en kæde ikke står på række.
+function getFormationFinjuster(formationKey) {
+  if (typeof window.formationFinjuster === 'function') return window.formationFinjuster(formationKey);
+  return {};
 }
 
 function removeOldSponsorLogo() {
@@ -595,31 +794,44 @@ function createPlayerEditor(playerDiv, idx, type) {
   const currentIndex = names.findIndex(n => n.firstName === player.firstName && n.surName === player.surName);
   if (currentIndex >= 0) select.value = currentIndex;
 
+  const nickInput = editor.querySelector('.edit-player-nickname');
+  const imageInput = editor.querySelector('.edit-player-image');
+  const imagePreview = editor.querySelector('.player-image-preview');
+
+  // Billedet lægges først på spilleren når der trykkes gem, så Fortryd virker.
+  let valgtBillede = player.image || '';
+
+  function visBillede(src) {
+    imagePreview.innerHTML = src
+      ? `<img src="${src}" alt="spillerbillede" style="width:40px;height:40px;object-fit:cover;">`
+      : '';
+  }
+  visBillede(valgtBillede);
+
+  // Vælges en anden spiller, skal kælenavn og billede følge med. Ellers bliver
+  // den forriges kælenavn stående og havner på trøjen under det nye navn.
   select.onchange = function() {
     const selectedIdx = select.value;
     if (selectedIdx !== "") {
       const dbPlayer = names[selectedIdx];
-      const navn = (dbPlayer.firstName + ' ' + dbPlayer.surName).trim();
-      nameDiv.textContent = navn;
+      nickInput.value = dbPlayer.nickname || '';
+      valgtBillede = dbPlayer.image || '';
+      visBillede(valgtBillede);
+      nameDiv.textContent = nickInput.value
+        || `${dbPlayer.firstName || ''} ${dbPlayer.surName || ''}`.trim();
     } else {
       nameDiv.textContent = player.nickname || ((player.firstName || '') + ' ' + (player.surName || '')).trim() || player.name || '';
     }
   };
 
-  const imageInput = editor.querySelector('.edit-player-image');
-  const imagePreview = editor.querySelector('.player-image-preview');
-  if (player.image) {
-    imagePreview.innerHTML = `<img src="${player.image}" alt="img" style="width:40px;height:40px;object-fit:cover;">`;
-  }
   imageInput.onchange = function(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(evt) {
-      imagePreview.innerHTML = `<img src="${evt.target.result}" alt="img" style="width:40px;height:40px;object-fit:cover;">`;
-      player.image = evt.target.result;
-    };
-    reader.readAsDataURL(file);
+    laesBilledeSkaleret(file, MAKS_SPILLERBILLEDE, function(data) {
+      if (!data) return;
+      valgtBillede = data;
+      visBillede(valgtBillede);
+    });
   };
 
   editor.querySelector('.save-player-inline').onclick = function(e) {
@@ -627,11 +839,13 @@ function createPlayerEditor(playerDiv, idx, type) {
     const selectedIdx = select.value;
     if (selectedIdx !== "") {
       const dbPlayer = names[selectedIdx];
+      player.id = playerKey(dbPlayer);
       player.firstName = dbPlayer.firstName;
       player.surName = dbPlayer.surName;
     }
-    player.nickname = editor.querySelector('.edit-player-nickname').value;
+    player.nickname = nickInput.value;
     player.number = editor.querySelector('.edit-player-number').value;
+    player.image = valgtBillede;
     const navn = player.nickname || ((player.firstName || '') + ' ' + (player.surName || '')).trim() || player.name || '';
     nameDiv.textContent = navn;
     renderJersey(jerseyDiv, player.number, player.image);
@@ -642,6 +856,8 @@ function createPlayerEditor(playerDiv, idx, type) {
   editor.querySelector('.cancel-player-inline').onclick = function(e) {
     e.stopPropagation();
     overlay.remove();
+    // Tegn forfra, så et navn valgt i dropdownen ikke bliver stående på banen.
+    loadPlayers();
   };
 
   select.onkeydown = function(e) {
@@ -660,7 +876,7 @@ function createPlayerEditor(playerDiv, idx, type) {
 
 function saveLineup() {
   const fieldStyle = document.querySelector('input[name="field-style"]:checked').value;
-  const formation = document.querySelector('input[name="formation"]:checked').value;
+  const formation = document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
   const data = {
     lineup: JSON.parse(JSON.stringify(lineup)),
     fieldStyle,
@@ -669,18 +885,18 @@ function saveLineup() {
     jerseyImage: jerseyImageDataUrl,
     sponsorLogos
   };
-  localStorage.setItem('savedLineup', JSON.stringify(data));
-  alert('Lineup saved!');
+  if (writeJSON('savedLineup', data)) alert('Opstillingen er gemt.');
 }
 
 function loadLineup() {
-  const data = JSON.parse(localStorage.getItem('savedLineup'));
-  if (!data) {
-    alert('No saved lineup found.');
+  const data = readJSON('savedLineup', null);
+  if (!data || !Array.isArray(data.lineup)) {
+    alert('Der er ingen gemt opstilling endnu.');
     return;
   }
   for (let i = 0; i < lineup.length; i++) {
     if (data.lineup[i]) {
+      lineup[i].id = data.lineup[i].id || '';
       lineup[i].firstName = data.lineup[i].firstName;
       lineup[i].surName = data.lineup[i].surName;
       lineup[i].nickname = data.lineup[i].nickname;
@@ -708,28 +924,26 @@ function loadLineup() {
   const fieldContainer = document.querySelector('.field-container');
   fieldContainer.classList.remove('classic', 'modern-diagonal', 'realistic-vertical', 'checkerboard', 'radial', 'flat');
   fieldContainer.classList.add(data.fieldStyle);
-  document.querySelectorAll('input[name="formation"]').forEach(radio => {
-    radio.checked = (radio.value === data.formation);
-  });
-  localStorage.setItem('selectedFormation', data.formation);
+  vaelgFormation(data.formation);
+  writeText('selectedFormation', data.formation);
   loadPlayers();
-  alert('Lineup loaded!');
+  alert('Opstillingen er hentet.');
 }
 
 function saveRoster() {
   const name = document.getElementById('roster-name').value.trim();
-  if (!name) return alert('Please enter a team name.');
+  if (!name) return alert('Skriv et holdnavn først.');
   const names = lineup.map(p => p.nickname || `${p.firstName} ${p.surName}`.trim());
-  let rosters = JSON.parse(localStorage.getItem('rosters') || '{}');
+  const rosters = readRosters();
   rosters[name] = names;
-  localStorage.setItem('rosters', JSON.stringify(rosters));
+  if (!writeJSON('rosters', rosters)) return;
   updateRosterSelect();
-  alert('Team saved!');
+  alert('Holdet er gemt.');
 }
 
 function loadRoster(name) {
-  let rosters = JSON.parse(localStorage.getItem('rosters') || '{}');
-  if (!rosters[name]) return;
+  const rosters = readRosters();
+  if (!Array.isArray(rosters[name])) return;
   rosters[name].forEach((n, i) => {
     if (lineup[i]) {
       const parts = n.split(' ');
@@ -745,17 +959,17 @@ function deleteRoster() {
   const select = document.getElementById('roster-select');
   const name = select.value;
   if (!name) return;
-  let rosters = JSON.parse(localStorage.getItem('rosters') || '{}');
+  const rosters = readRosters();
   delete rosters[name];
-  localStorage.setItem('rosters', JSON.stringify(rosters));
+  if (!writeJSON('rosters', rosters)) return;
   updateRosterSelect();
-  alert('Team deleted!');
+  alert('Holdet er slettet.');
 }
 
 function updateRosterSelect() {
   const select = document.getElementById('roster-select');
-  let rosters = JSON.parse(localStorage.getItem('rosters') || '{}');
-  select.innerHTML = '<option value="">Load Team...</option>' + Object.keys(rosters).map(n => `<option value="${n}">${n}</option>`).join('');
+  const rosters = readRosters();
+  select.innerHTML = '<option value="">Hent hold...</option>' + Object.keys(rosters).map(n => `<option value="${n}">${n}</option>`).join('');
 }
 
 document.getElementById('save-roster-btn').onclick = saveRoster;
@@ -765,8 +979,7 @@ document.getElementById('roster-select').onchange = function() {
 };
 
 document.getElementById('export-rosters-btn').onclick = function() {
-  const rosters = localStorage.getItem('rosters') || '{}';
-  const blob = new Blob([rosters], {type: 'application/json'});
+  const blob = new Blob([JSON.stringify(readRosters(), null, 2)], {type: 'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -790,17 +1003,32 @@ document.getElementById('import-rosters-input').onchange = function(e) {
   reader.onload = function(evt) {
     try {
       const imported = JSON.parse(evt.target.result);
-      if (typeof imported === 'object' && imported !== null) {
-        let rosters = JSON.parse(localStorage.getItem('rosters') || '{}');
-        rosters = {...rosters, ...imported};
-        localStorage.setItem('rosters', JSON.stringify(rosters));
-        updateRosterSelect();
-        alert('Teams imported!');
-      } else {
-        alert('Invalid file format.');
+      const gyldige = {};
+      if (imported && typeof imported === 'object' && !Array.isArray(imported)) {
+        Object.keys(imported).forEach(navn => {
+          if (Array.isArray(imported[navn])) gyldige[navn] = imported[navn];
+        });
       }
+      const antal = Object.keys(gyldige).length;
+      if (antal === 0) {
+        alert('Filen indeholder ingen hold appen kan læse.');
+        return;
+      }
+      const rosters = readRosters();
+      const overskrives = Object.keys(gyldige).filter(navn => navn in rosters);
+      if (overskrives.length && !confirm(
+        `Følgende hold findes i forvejen og bliver overskrevet:
+
+${overskrives.join(', ')}
+
+Fortsæt?`)) {
+        return;
+      }
+      if (!writeJSON('rosters', { ...rosters, ...gyldige })) return;
+      updateRosterSelect();
+      alert(`${antal} hold importeret.`);
     } catch {
-      alert('Failed to import teams.');
+      alert('Kunne ikke importere holdene.');
     }
   };
   reader.readAsText(file);
@@ -830,16 +1058,15 @@ if (logoUpload) {
     sponsorLogos = [];
     logoPreview.innerHTML = '';
     Array.from(e.target.files).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        sponsorLogos.push(evt.target.result);
+      laesBilledeSkaleret(file, MAKS_LOGO, function(data) {
+        if (!data) return;
+        sponsorLogos.push(data);
         const img = document.createElement('img');
-        img.src = evt.target.result;
+        img.src = data;
         img.className = 'sponsor-logo-multi';
         logoPreview.appendChild(img);
         loadPlayers();
-      };
-      reader.readAsDataURL(file);
+      });
     });
   });
 }
@@ -850,13 +1077,12 @@ if (jerseyUpload) {
   jerseyUpload.addEventListener('change', function(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(evt) {
-      jerseyImageDataUrl = evt.target.result;
+    laesBilledeSkaleret(file, MAKS_TROEJEBILLEDE, function(data) {
+      if (!data) return;
+      jerseyImageDataUrl = data;
       removeJerseyBtn.style.display = '';
       loadPlayers();
-    };
-    reader.readAsDataURL(file);
+    });
   });
 }
 if (removeJerseyBtn) {
@@ -865,22 +1091,6 @@ if (removeJerseyBtn) {
     removeJerseyBtn.style.display = 'none';
     loadPlayers();
   };
-}
-
-function applyFormation(formationKey) {
-  // Use window.FORMATIONS for formation data
-  const positions = window.FORMATIONS[formationKey];
-  if (!positions) return;
-  const field = document.querySelector('.field');
-  const width = field.offsetWidth || 600;
-  const height = field.offsetHeight || 600;
-  for (let i = 0; i < lineup.length; i++) {
-    if (positions[i]) {
-      lineup[i].x = (positions[i].x / 100) * width;
-      lineup[i].y = (positions[i].y / 100) * height;
-    }
-  }
-  loadPlayers();
 }
 
 function setupFieldStyleRadios() {
@@ -893,28 +1103,43 @@ function setupFieldStyleRadios() {
   });
 }
 
-function setupFormationRadios() {
-  document.querySelectorAll('input[name="formation"]').forEach(radio => {
-    radio.addEventListener('change', function() {
-      applyFormation(this.value);
-      localStorage.setItem('selectedFormation', this.value);
-    });
+// Fylder dropdownen ud fra listen i formations.js.
+function fyldFormationsListe() {
+  const select = document.getElementById('formation-select');
+  if (!select) return;
+  select.innerHTML = (window.FORMATIONER || [])
+    .map(f => `<option value="${f.key}">${f.label}</option>`)
+    .join('');
+}
+
+function setupFormationSelect() {
+  const select = document.getElementById('formation-select');
+  if (!select) return;
+  select.addEventListener('change', function() {
+    writeText('selectedFormation', this.value);
+    loadPlayers();
   });
+}
+
+// Sætter dropdownen til en formation, med fallback hvis nøglen ikke findes.
+function vaelgFormation(key) {
+  const select = document.getElementById('formation-select');
+  if (!select) return;
+  select.value = key;
+  if (!select.value) select.value = window.STANDARD_FORMATION || '442';
 }
 
 // --- main.js ---
 // Main entry point, window.onload, and initialization
 
 window.onload = () => {
-  loadPlayers();
+  // Dropdownen skal være fyldt før første optegning, da loadPlayers læser dens værdi.
+  fyldFormationsListe();
+  vaelgFormation(readText('selectedFormation', '') || window.STANDARD_FORMATION || '442');
   setupFieldStyleRadios();
-  setupFormationRadios();
+  setupFormationSelect();
   document.getElementById('save-lineup-btn').onclick = saveLineup;
   document.getElementById('load-lineup-btn').onclick = loadLineup;
-  const savedFormation = localStorage.getItem('selectedFormation') || '442';
-  document.querySelectorAll('input[name="formation"]').forEach(radio => {
-    radio.checked = (radio.value === savedFormation);
-  });
-  applyFormation(savedFormation);
+  loadPlayers();
   updateRosterSelect();
 };
