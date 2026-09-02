@@ -245,6 +245,77 @@ module.exports = async function () {
     check('forhåndsvisningen er ryddet', d.getElementById('logo-preview').innerHTML === '');
   }
 
+  section('Opstillingen kan laves helt uden logo');
+  {
+    const { w, d } = boot();
+    const sponsorTjek = d.getElementById('vis-sponsorlogo');
+    const klubTjek = d.getElementById('vis-klublogo');
+    check('begge logoer er slået til fra start', sponsorTjek.checked && klubTjek.checked);
+
+    // Slå sponsor fra mens der ligger egne logoer.
+    w.eval("sponsorLogos = ['data:image/png;base64,AAA']; loadPlayers();");
+    check('egne logoer tegnes når sponsor er slået til', d.querySelectorAll('.field .felt-logo').length === 1);
+    sponsorTjek.checked = false;
+    sponsorTjek.dispatchEvent(new w.Event('change'));
+    check('egne logoer forsvinder fra banen', d.querySelectorAll('.field .felt-logo').length === 0);
+    check('standardlogoet dukker ikke op i stedet',
+      d.querySelector('.field-container .sponsor-logo').classList.contains('skjult'));
+    check('de uploadede logoer er ikke slettet', w.eval('sponsorLogos.length') === 1);
+
+    let data = w.eval('eksportData()');
+    check('billedet får ingen sponsorlogoer', JSON.stringify(data.sponsorlogoer) === '[]',
+      JSON.stringify(data.sponsorlogoer));
+    check('klublogoet er der stadig', data.klublogo === 'billeder/FKF-LOGO.png', data.klublogo);
+
+    klubTjek.checked = false;
+    klubTjek.dispatchEvent(new w.Event('change'));
+    data = w.eval('eksportData()');
+    check('billedet får heller ikke klublogo', data.klublogo === '', data.klublogo);
+
+    // Uden logoer overhovedet må overskriften stadig kunne bygges.
+    const linjer = w.eval('eksportHeaderLinjer(laesKampinfo())');
+    check('overskriften virker uden logo', typeof linjer.titel === 'string' && linjer.titel.length > 0, linjer.titel);
+
+    // Slå sponsor til igen uden egne logoer -> standardlogoet skal frem.
+    w.eval('sponsorLogos = [];');
+    sponsorTjek.checked = true;
+    sponsorTjek.dispatchEvent(new w.Event('change'));
+    check('standardlogoet kommer frem igen',
+      !d.querySelector('.field-container .sponsor-logo').classList.contains('skjult'));
+    check('og kommer med i billedet',
+      JSON.stringify(w.eval('eksportData()').sponsorlogoer) === '["billeder/sponsor.png"]',
+      JSON.stringify(w.eval('eksportData()').sponsorlogoer));
+  }
+
+  section('Logovalget gemmes med opstillingen');
+  {
+    const { w, d } = boot();
+    saetHoldOp(w);
+    d.getElementById('vis-sponsorlogo').checked = false;
+    d.getElementById('vis-klublogo').checked = false;
+    gem(w, d, 'Uden logoer');
+
+    d.getElementById('vis-sponsorlogo').checked = true;
+    d.getElementById('vis-klublogo').checked = true;
+    hent(w, d, 'Uden logoer');
+    check('sponsor er stadig slået fra', d.getElementById('vis-sponsorlogo').checked === false);
+    check('klublogo er stadig slået fra', d.getElementById('vis-klublogo').checked === false);
+  }
+  {
+    // En opstilling gemt før valget fandtes skal stadig vise logoerne.
+    const gammel = {
+      'Gammel kamp': {
+        navn: 'Gammel kamp', gemt: '2025-05-01T10:00:00.000Z', formation: '442', fieldStyle: 'classic',
+        lineup: Array.from({ length: 11 }, (_, i) => ({ id: '', firstName: '', surName: '', nickname: '', image: '', number: i + 1 })),
+        bench: [], reserves: []
+      }
+    };
+    const { w, d } = boot({ storage: { opstillinger: JSON.stringify(gammel) } });
+    hent(w, d, 'Gammel kamp');
+    check('gammel opstilling viser stadig sponsor', d.getElementById('vis-sponsorlogo').checked === true);
+    check('gammel opstilling viser stadig klublogo', d.getElementById('vis-klublogo').checked === true);
+  }
+
   section('Banestil kan skiftes væk fra baggrundsfoto');
   {
     const { w, d } = boot();

@@ -274,7 +274,7 @@ function loadPlayers() {
   opdaterLogoKnap();
   // Logoerne ligger i nederste venstre hjørne, hvor der aldrig står spillere,
   // og bag dem — så de hverken dækker et navn eller står i vejen for et træk.
-  sponsorLogos.forEach((src, i) => {
+  (visSponsorlogo() ? sponsorLogos : []).forEach((src, i) => {
     const img = document.createElement('img');
     img.src = src;
     img.className = 'felt-logo';
@@ -654,11 +654,22 @@ function getSpillerPositioner(formationKey, bredde, hoejde, pW, pH) {
   return [];
 }
 
+// Logoerne kan slås helt fra, så opstillingen kan laves uden noget logo.
+function visSponsorlogo() {
+  const el = document.getElementById('vis-sponsorlogo');
+  return el ? el.checked : true;
+}
+
+function visKlublogo() {
+  const el = document.getElementById('vis-klublogo');
+  return el ? el.checked : true;
+}
+
 // Standardlogoet fra HTML bliver stående, indtil der uploades egne logoer.
 // Før blev det fjernet fra DOM ved hver optegning og kom derfor aldrig frem.
 function opdaterStandardLogo() {
   const logo = document.querySelector('.field-container .sponsor-logo');
-  if (logo) logo.classList.toggle('skjult', sponsorLogos.length > 0);
+  if (logo) logo.classList.toggle('skjult', sponsorLogos.length > 0 || !visSponsorlogo());
 }
 
 // --- dragDrop.js ---
@@ -915,6 +926,8 @@ function opstillingFraAppen(navn) {
     jerseyColor: globalJerseyColor,
     jerseyImage: jerseyImageDataUrl,
     sponsorLogos: sponsorLogos.slice(),
+    visSponsorlogo: visSponsorlogo(),
+    visKlublogo: visKlublogo(),
     lineup: JSON.parse(JSON.stringify(lineup)),
     bench: JSON.parse(JSON.stringify(bench)),
     reserves: JSON.parse(JSON.stringify(reserves))
@@ -970,6 +983,11 @@ function anvendOpstilling(data) {
     });
   }
   opdaterLogoKnap();
+  // Gamle opstillinger uden felterne skal stadig vise logoerne.
+  const sponsorTjek = document.getElementById('vis-sponsorlogo');
+  if (sponsorTjek) sponsorTjek.checked = data.visSponsorlogo !== false;
+  const klubTjek = document.getElementById('vis-klublogo');
+  if (klubTjek) klubTjek.checked = data.visKlublogo !== false;
 
   const stil = data.fieldStyle || 'classic';
   document.querySelectorAll('input[name="field-style"]').forEach(radio => {
@@ -1073,9 +1091,11 @@ function eksportData() {
     })),
     baenk: bench.map(eksportNavn).filter(Boolean),
     reserver: reserves.map(eksportNavn).filter(Boolean),
-    klublogo: 'billeder/FKF-LOGO.png',
+    klublogo: visKlublogo() ? 'billeder/FKF-LOGO.png' : '',
     banefoto: 'billeder/half-field.png',
-    sponsorlogoer: sponsorLogos.length ? sponsorLogos : ['billeder/sponsor.png']
+    sponsorlogoer: !visSponsorlogo()
+      ? []
+      : (sponsorLogos.length ? sponsorLogos : ['billeder/sponsor.png'])
   };
 }
 
@@ -1097,10 +1117,10 @@ function eksporterBillede() {
     a.click();
     setTimeout(() => document.body.removeChild(a), 0);
     if (resultat.manglerLogoer) {
-      alert('Billedet er hentet, men uden klub- og sponsorlogo.\n\n'
-        + 'Browseren spærrer for at bruge billeder fra disken, når siden åbnes '
-        + 'direkte som en fil. Logoerne kommer med, hvis du i stedet uploader '
-        + 'dem under "Logoer", eller åbner siden gennem en lokal webserver.');
+      alert('Billedet er hentet, men uden de logoer der ligger som filer på disken.\n\n'
+        + 'Browseren spærrer for at bruge dem, når siden åbnes direkte som en fil. '
+        + 'De kommer med, hvis du i stedet uploader dem under "Logoer", eller '
+        + 'åbner siden gennem en lokal webserver.');
     }
     return resultat.url;
   }).catch(() => {
@@ -1213,6 +1233,11 @@ function fjernLogoer() {
 }
 
 if (removeLogosBtn) removeLogosBtn.onclick = fjernLogoer;
+
+['vis-sponsorlogo', 'vis-klublogo'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', () => loadPlayers());
+});
 
 if (logoUpload) {
   logoUpload.addEventListener('change', function(e) {

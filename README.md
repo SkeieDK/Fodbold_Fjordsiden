@@ -55,6 +55,12 @@ banen, og bænk, reserver og sponsor nederst. Kontrolpanelet kommer ikke med.
 
 Kampinfoen gemmes sammen med opstillingen, så en hentet kamp har det hele med.
 
+Under **Logoer** slår du sponsor og klublogo til og fra hver for sig — slå dem
+begge fra, og opstillingen laves helt uden logo. Vil du bruge andre logoer end
+klubbens, uploader du dem under **Egne**; de lægger sig i banens nederste
+venstre hjørne, bag spillerne, og **Fjern egne** ruller tilbage til
+standardlogoet. Også dette valg gemmes med opstillingen.
+
 Billedet tegnes af browseren selv, uden internet og uden eksterne biblioteker.
 Én ting at vide: åbner du siden direkte som en fil (`file://`), spærrer
 browseren for at bruge billeder fra disken i sådan en tegning. Så kommer klub-

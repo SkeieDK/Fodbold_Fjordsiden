@@ -22,7 +22,8 @@ body > div[style*="display: flex"] {
   margin: 32px 0 18px 0;
 }
 
-.field-style-group, .formation-group, .jersey-upload-group, .lineup-group, .kampinfo-group {
+.field-style-group, .formation-group, .jersey-upload-group, .lineup-group,
+.kampinfo-group, .logo-upload-group {
   background: #23272f;
   border-radius: 10px;
   padding: 12px 18px;
@@ -34,7 +35,7 @@ body > div[style*="display: flex"] {
   margin-bottom: 8px;
 }
 
-.field-style-label, .formation-label, .lineup-label, .kampinfo-label {
+.field-style-label, .formation-label, .lineup-label, .kampinfo-label, .logo-label {
   font-weight: bold;
   color: #fff;
   margin-right: 8px;
@@ -63,7 +64,7 @@ body > div[style*="display: flex"] {
   background: #005fa3;
 }
 
-.kampinfo-group label {
+.kampinfo-group label, .logo-upload-group label {
   color: #e0e0e0;
   font-size: 0.95em;
 }

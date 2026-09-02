@@ -30,8 +30,11 @@
     <button id="remove-jersey-img" style="display:none;">Fjern trøjebillede</button>
   </div>
   <div class="logo-upload-group">
-    <label>Logoer: <input type="file" id="logo-upload" accept="image/*" multiple></label>
-    <button id="remove-logos-btn" style="display:none;">Fjern logoer</button>
+    <span class="logo-label">Logoer:</span>
+    <label><input type="checkbox" id="vis-sponsorlogo" checked> Sponsor</label>
+    <label><input type="checkbox" id="vis-klublogo" checked> Klublogo</label>
+    <label>Egne: <input type="file" id="logo-upload" accept="image/*" multiple></label>
+    <button id="remove-logos-btn" style="display:none;">Fjern egne</button>
     <div id="logo-preview"></div>
   </div>
   <div class="kampinfo-group">
