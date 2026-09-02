@@ -31,6 +31,17 @@ Den markering huskes i browseren, indtil du fjerner den igen.
 
 Bænken har tre pladser, svarende til seriefodbold.
 
+## Gem en opstilling per kamp
+
+Skriv et navn — fx `Freja ude` — og tryk **Gem**. Hele holdkortet gemmes:
+de elleve på banen, bænken, reserverne, formationen, banestilen, trøjefarven
+og sponsorlogoerne. Der kan ligge så mange opstillinger du vil, én per kamp,
+og de vises med den nyeste øverst.
+
+**Eksportér** lægger dem alle i en JSON-fil, som en anden træner kan hente ind
+med **Importér**. Det er indtil videre måden at flytte opstillinger mellem to
+computere — de gemmes ellers kun i den browser du sidder ved.
+
 ## Tilføj en formation
 
 Formationerne står i `formations.js`. En ny formation er én linje, hvor

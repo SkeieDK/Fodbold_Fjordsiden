@@ -7,10 +7,19 @@ const { section, check, boot, fyldLageret, vent, ventTil, markspiller } = requir
 async function importer(d, indhold, forventBesked = true) {
   const w = d.defaultView;
   const foer = w.__alerts.length;
-  const file = new w.File([indhold], 'hold.json', { type: 'application/json' });
-  d.getElementById('import-rosters-input').onchange({ target: { files: [file] } });
+  const file = new w.File([indhold], 'opstillinger.json', { type: 'application/json' });
+  d.getElementById('import-lineups-input').onchange({ target: { files: [file] } });
   if (forventBesked) await ventTil(() => w.__alerts.length > foer);
   else await vent(200);
+}
+
+// Mindste gyldige opstilling til importtests.
+function opstillingJSON(navn, spillernavn) {
+  const lineup = [];
+  for (let i = 0; i < 11; i++) {
+    lineup.push({ id: '', firstName: i === 0 ? spillernavn : '', surName: '', nickname: '', image: '', number: i + 1 });
+  }
+  return { navn, gemt: '2026-01-01T00:00:00.000Z', formation: '442', fieldStyle: 'classic', lineup, bench: [], reserves: [] };
 }
 
 module.exports = async function () {
@@ -83,10 +92,10 @@ module.exports = async function () {
   {
     const { w } = boot();
     fyldLageret(w);
-    w.eval('saveLineup();');
+    w.eval('document.getElementById("lineup-name").value = "Freja ude"; gemOpstilling();');
     const beskeder = w.__alerts.join(' | ');
     check('brugeren får besked om at lageret er fyldt', /fyldt op/.test(beskeder), beskeder);
-    check('appen påstår IKKE at have gemt', !beskeder.includes('Opstillingen er gemt'), beskeder);
+    check('appen påstår IKKE at have gemt', !/er gemt/.test(beskeder), beskeder);
   }
 
   section('Ødelagte data i lageret vælter ikke appen');
@@ -94,47 +103,47 @@ module.exports = async function () {
     let fejl = '';
     let d = null;
     try {
-      d = boot({ storage: { rosters: '{ikke json', savedLineup: '{ikke json' } }).d;
+      d = boot({ storage: { opstillinger: '{ikke json', selectedFormation: '442' } }).d;
     } catch (e) { fejl = e.message; }
-    check('appen starter med ødelagt holdliste', !!d, fejl);
+    check('appen starter med ødelagt opstillingsliste', !!d, fejl);
     if (d) {
-      check('holdlisten er tom i stedet for at kaste', d.getElementById('roster-select').options.length === 1,
-        String(d.getElementById('roster-select').options.length));
-      const w = d.defaultView;
-      w.eval('loadLineup();');
-      check('Hent opstilling giver en pæn besked', w.__alerts.some(a => /ingen gemt opstilling/i.test(a)), w.__alerts.join(' | '));
+      check('listen er tom i stedet for at kaste', d.getElementById('lineup-select').options.length === 1,
+        String(d.getElementById('lineup-select').options.length));
+      check('banen tegnes alligevel', d.querySelectorAll('.field .player').length === 11);
     }
   }
 
-  section('Import af hold valideres');
+  section('Import af opstillinger valideres');
   {
     const { w, d } = boot();
-    await importer(d, '{"Testhold":["Kam","Lea"]}');
-    check('gyldig fil importeres', w.__alerts.some(a => a === '1 hold importeret.'), w.__alerts.join(' | '));
-    check('holdet ligger i lageret', /Testhold/.test(w.localStorage.getItem('rosters') || ''), w.localStorage.getItem('rosters'));
-    check('holdet kan vælges', [...d.getElementById('roster-select').options].some(o => o.value === 'Testhold'));
+    await importer(d, JSON.stringify({ 'Freja ude': opstillingJSON('Freja ude', 'Kam') }));
+    check('gyldig fil importeres', w.__alerts.some(a => a === '1 opstilling importeret.'), w.__alerts.join(' | '));
+    check('opstillingen ligger i lageret', /Freja ude/.test(w.localStorage.getItem('opstillinger') || ''));
+    check('opstillingen kan vælges', [...d.getElementById('lineup-select').options].some(o => o.value === 'Freja ude'));
   }
   {
     const { w, d } = boot();
-    await importer(d, '{"Noget":"ikke en liste"}');
-    check('fil uden gyldige hold afvises', w.__alerts.some(a => /ingen hold/i.test(a)), w.__alerts.join(' | '));
-    check('intet blev gemt', w.localStorage.getItem('rosters') === null, w.localStorage.getItem('rosters'));
+    await importer(d, '{"Noget":{"ingen":"opstilling"}}');
+    check('fil uden gyldige opstillinger afvises', w.__alerts.some(a => /ingen opstillinger/i.test(a)), w.__alerts.join(' | '));
+    check('intet blev gemt', w.localStorage.getItem('opstillinger') === null, w.localStorage.getItem('opstillinger'));
   }
   {
     const { w, d } = boot();
     await importer(d, 'det her er ikke json');
-    check('ulæselig fil giver fejlbesked', w.__alerts.some(a => /kunne ikke importere/i.test(a)), w.__alerts.join(' | '));
+    check('ulæselig fil giver fejlbesked', w.__alerts.some(a => /kunne ikke læse filen/i.test(a)), w.__alerts.join(' | '));
   }
   {
-    const { w, d } = boot({ storage: { rosters: '{"Testhold":["Gammel"]}' } });
+    const gammel = JSON.stringify({ 'Freja ude': opstillingJSON('Freja ude', 'Gammel') });
+    const { w, d } = boot({ storage: { opstillinger: gammel } });
     w.__confirm = false;
-    await importer(d, '{"Testhold":["Ny"]}', false);
-    check('overskrivning kræver bekræftelse', /Gammel/.test(w.localStorage.getItem('rosters')), w.localStorage.getItem('rosters'));
+    await importer(d, JSON.stringify({ 'Freja ude': opstillingJSON('Freja ude', 'Ny') }), false);
+    check('overskrivning kræver bekræftelse', /Gammel/.test(w.localStorage.getItem('opstillinger')));
   }
   {
-    const { w, d } = boot({ storage: { rosters: '{"Testhold":["Gammel"]}' } });
+    const gammel = JSON.stringify({ 'Freja ude': opstillingJSON('Freja ude', 'Gammel') });
+    const { w, d } = boot({ storage: { opstillinger: gammel } });
     w.__confirm = true;
-    await importer(d, '{"Testhold":["Ny"]}');
-    check('bekræftet overskrivning går igennem', /Ny/.test(w.localStorage.getItem('rosters')), w.localStorage.getItem('rosters'));
+    await importer(d, JSON.stringify({ 'Freja ude': opstillingJSON('Freja ude', 'Ny') }));
+    check('bekræftet overskrivning går igennem', /Ny/.test(w.localStorage.getItem('opstillinger')));
   }
 };

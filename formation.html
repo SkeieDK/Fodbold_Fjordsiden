@@ -33,17 +33,16 @@
     <label>Logoer: <input type="file" id="logo-upload" accept="image/*" multiple></label>
     <div id="logo-preview"></div>
   </div>
-  <div class="roster-group">
-    <input type="text" id="roster-name" placeholder="Holdnavn..." maxlength="30">
-    <button id="save-roster-btn">Gem hold</button>
-    <select id="roster-select"><option value="">Hent hold...</option></select>
-    <button id="delete-roster-btn">Slet hold</button>
-    <button id="export-rosters-btn">Eksportér hold</button>
-    <input type="file" id="import-rosters-input" accept="application/json" style="display:none;">
-    <button id="import-rosters-btn">Importér hold</button>
+  <div class="lineup-group">
+    <span class="lineup-label">Opstillinger:</span>
+    <input type="text" id="lineup-name" placeholder="Navn, fx Freja ude" maxlength="40">
+    <button id="save-lineup-btn" class="save-btn">Gem</button>
+    <select id="lineup-select"><option value="">Hent opstilling...</option></select>
+    <button id="delete-lineup-btn">Slet</button>
+    <button id="export-lineups-btn">Eksportér</button>
+    <input type="file" id="import-lineups-input" accept="application/json" style="display:none;">
+    <button id="import-lineups-btn">Importér</button>
   </div>
-  <button id="save-lineup-btn" class="save-btn">Gem opstilling</button>
-  <button id="load-lineup-btn" class="load-btn">Hent opstilling</button>
 </div>
 
 <div style="display: flex; justify-content: center; align-items: flex-start; gap: 4px;">
@@ -53,7 +52,7 @@
   <div class="field-container classic">
     <!-- Skift sponsor ved at lægge et nyt billede ind som billeder/sponsor.png -->
     <img class="sponsor-logo" src="billeder/sponsor.png" alt="Sponsorlogo"
-         onerror="this.style.display='none';">
+         onerror="this.classList.add('mangler');">
     <div class="field"></div>
   </div>
 </div>

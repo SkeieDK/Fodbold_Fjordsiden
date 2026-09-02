@@ -5,6 +5,7 @@ const suiter = [
   ['Spillertrup', './spillertrup.test.js'],
   ['Formationer', './formationer.test.js'],
   ['Dansk brugerflade', './dansk.test.js'],
+  ['Gemte opstillinger', './opstillinger.test.js'],
   ['Fejlrettelser', './fejlrettelser.test.js']
 ];
 

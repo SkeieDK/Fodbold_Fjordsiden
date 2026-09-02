@@ -78,12 +78,6 @@ function writeText(key, value) {
   }
 }
 
-// Kun et objekt duer som holdliste; alt andet behandles som tomt.
-function readRosters() {
-  const v = readJSON('rosters', {});
-  return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
-}
-
 // --- Billeder ---
 // Uploads skaleres ned inden de gemmes. Et telefonfoto fylder ~4 MB som
 // base64 og æder hele lagerkvoten på én gang.
@@ -276,7 +270,7 @@ function renderJersey(jerseyDiv, number, image) {
 function loadPlayers() {
   const field = document.querySelector('.field');
   field.innerHTML = '';
-  removeOldSponsorLogo();
+  opdaterStandardLogo();
   if (sponsorLogos.length > 0) {
     sponsorLogos.forEach((src, i) => {
       const img = document.createElement('img');
@@ -692,9 +686,11 @@ function getFormationFinjuster(formationKey) {
   return {};
 }
 
-function removeOldSponsorLogo() {
-  const oldLogo = document.querySelector('.field-container .sponsor-logo');
-  if (oldLogo) oldLogo.remove();
+// Standardlogoet fra HTML bliver stående, indtil der uploades egne logoer.
+// Før blev det fjernet fra DOM ved hver optegning og kom derfor aldrig frem.
+function opdaterStandardLogo() {
+  const logo = document.querySelector('.field-container .sponsor-logo');
+  if (logo) logo.classList.toggle('skjult', sponsorLogos.length > 0);
 }
 
 // --- dragDrop.js ---
@@ -872,118 +868,204 @@ function createPlayerEditor(playerDiv, idx, type) {
 }
 
 // --- storage.js ---
-// Handles saving/loading lineup and rosters
+// Gemte opstillinger. Hver opstilling er et helt holdkort — bane, bænk,
+// reserver, formation og udseende — gemt under et navn, så der kan være
+// én per kamp i stedet for én i alt.
 
-function saveLineup() {
-  const fieldStyle = document.querySelector('input[name="field-style"]:checked').value;
-  const formation = document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
-  const data = {
-    lineup: JSON.parse(JSON.stringify(lineup)),
-    fieldStyle,
-    jerseyColor: globalJerseyColor,
-    formation,
-    jerseyImage: jerseyImageDataUrl,
-    sponsorLogos
-  };
-  if (writeJSON('savedLineup', data)) alert('Opstillingen er gemt.');
+const OPSTILLINGER_KEY = 'opstillinger';
+
+function readOpstillinger() {
+  const v = readJSON(OPSTILLINGER_KEY, {});
+  return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
 }
 
-function loadLineup() {
-  const data = readJSON('savedLineup', null);
-  if (!data || !Array.isArray(data.lineup)) {
-    alert('Der er ingen gemt opstilling endnu.');
-    return;
+function removeKey(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Uden betydning; nøglen bliver bare liggende.
   }
+}
+
+// Navne kommer fra brugeren og skal ikke kunne brække dropdownen.
+function tekst(v) {
+  return String(v).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function aktuelFieldStyle() {
+  return document.querySelector('input[name="field-style"]:checked')?.value || 'classic';
+}
+
+function aktuelFormation() {
+  return document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
+}
+
+// Alt hvad der skal til for at gendanne holdkortet præcis som det stod.
+function opstillingFraAppen(navn) {
+  return {
+    navn,
+    gemt: new Date().toISOString(),
+    formation: aktuelFormation(),
+    fieldStyle: aktuelFieldStyle(),
+    jerseyColor: globalJerseyColor,
+    jerseyImage: jerseyImageDataUrl,
+    sponsorLogos: sponsorLogos.slice(),
+    lineup: JSON.parse(JSON.stringify(lineup)),
+    bench: JSON.parse(JSON.stringify(bench)),
+    reserves: JSON.parse(JSON.stringify(reserves))
+  };
+}
+
+function erOpstilling(o) {
+  return !!o && typeof o === 'object' && Array.isArray(o.lineup);
+}
+
+// En opstilling kan være gemt med et andet antal bænkepladser end appen
+// bruger nu, f.eks. fra dengang der var fire. Klip eller fyld op.
+function normaliserPladser(gemte, antal, tomPlads) {
+  const ud = [];
+  for (let i = 0; i < antal; i++) {
+    const p = Array.isArray(gemte) ? gemte[i] : null;
+    ud.push(p && typeof p === 'object' ? p : tomPlads(i));
+  }
+  return ud;
+}
+
+function anvendOpstilling(data) {
   for (let i = 0; i < lineup.length; i++) {
-    if (data.lineup[i]) {
-      lineup[i].id = data.lineup[i].id || '';
-      lineup[i].firstName = data.lineup[i].firstName;
-      lineup[i].surName = data.lineup[i].surName;
-      lineup[i].nickname = data.lineup[i].nickname;
-      lineup[i].image = data.lineup[i].image;
-      lineup[i].number = data.lineup[i].number;
-      lineup[i].x = data.lineup[i].x;
-      lineup[i].y = data.lineup[i].y;
+    const kilde = data.lineup[i];
+    if (kilde && typeof kilde === 'object') {
+      lineup[i].id = kilde.id || '';
+      lineup[i].firstName = kilde.firstName || '';
+      lineup[i].surName = kilde.surName || '';
+      lineup[i].nickname = kilde.nickname || '';
+      lineup[i].image = kilde.image || '';
+      lineup[i].number = kilde.number != null ? kilde.number : i + 1;
+    } else {
+      lineup[i] = emptyFieldSlot(lineup[i]);
     }
   }
+  bench = normaliserPladser(data.bench, ANTAL_BAENK, tomBaenkeplads);
+  reserves = normaliserPladser(data.reserves, ANTAL_RESERVER, tomReserveplads);
+
   jerseyImageDataUrl = data.jerseyImage || null;
-  removeJerseyBtn.style.display = jerseyImageDataUrl ? '' : 'none';
+  if (removeJerseyBtn) removeJerseyBtn.style.display = jerseyImageDataUrl ? '' : 'none';
   globalJerseyColor = data.jerseyColor || '#0084ff';
   if (jerseyColorPicker) jerseyColorPicker.value = globalJerseyColor;
-  sponsorLogos = data.sponsorLogos || [];
-  logoPreview.innerHTML = '';
-  sponsorLogos.forEach(src => {
-    const img = document.createElement('img');
-    img.src = src;
-    img.className = 'sponsor-logo-multi';
-    logoPreview.appendChild(img);
-  });
+
+  sponsorLogos = Array.isArray(data.sponsorLogos) ? data.sponsorLogos : [];
+  if (logoPreview) {
+    logoPreview.innerHTML = '';
+    sponsorLogos.forEach(src => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.className = 'sponsor-logo-multi';
+      logoPreview.appendChild(img);
+    });
+  }
+
+  const stil = data.fieldStyle || 'classic';
   document.querySelectorAll('input[name="field-style"]').forEach(radio => {
-    radio.checked = (radio.value === data.fieldStyle);
+    radio.checked = (radio.value === stil);
   });
-  const fieldContainer = document.querySelector('.field-container');
-  fieldContainer.classList.remove('classic', 'modern-diagonal', 'realistic-vertical', 'checkerboard', 'radial', 'flat');
-  fieldContainer.classList.add(data.fieldStyle);
+  saetBanestil(stil);
+
   vaelgFormation(data.formation);
-  writeText('selectedFormation', data.formation);
-  loadPlayers();
-  alert('Opstillingen er hentet.');
-}
-
-function saveRoster() {
-  const name = document.getElementById('roster-name').value.trim();
-  if (!name) return alert('Skriv et holdnavn først.');
-  const names = lineup.map(p => p.nickname || `${p.firstName} ${p.surName}`.trim());
-  const rosters = readRosters();
-  rosters[name] = names;
-  if (!writeJSON('rosters', rosters)) return;
-  updateRosterSelect();
-  alert('Holdet er gemt.');
-}
-
-function loadRoster(name) {
-  const rosters = readRosters();
-  if (!Array.isArray(rosters[name])) return;
-  rosters[name].forEach((n, i) => {
-    if (lineup[i]) {
-      const parts = n.split(' ');
-      lineup[i].firstName = parts[0] || '';
-      lineup[i].surName = parts.slice(1).join(' ') || '';
-      lineup[i].nickname = '';
-    }
-  });
+  writeText('selectedFormation', aktuelFormation());
   loadPlayers();
 }
 
-function deleteRoster() {
-  const select = document.getElementById('roster-select');
-  const name = select.value;
-  if (!name) return;
-  const rosters = readRosters();
-  delete rosters[name];
-  if (!writeJSON('rosters', rosters)) return;
-  updateRosterSelect();
-  alert('Holdet er slettet.');
+function gemOpstilling() {
+  const navn = document.getElementById('lineup-name').value.trim();
+  if (!navn) {
+    alert('Giv opstillingen et navn først, fx "Freja ude".');
+    return;
+  }
+  const alle = readOpstillinger();
+  if ((navn in alle) && !confirm(
+    'Der findes allerede en opstilling der hedder "' + navn + '".\n\nSkal den overskrives?')) {
+    return;
+  }
+  alle[navn] = opstillingFraAppen(navn);
+  if (!writeJSON(OPSTILLINGER_KEY, alle)) return;
+  opdaterOpstillingsListe(navn);
+  alert('Opstillingen "' + navn + '" er gemt.');
 }
 
-function updateRosterSelect() {
-  const select = document.getElementById('roster-select');
-  const rosters = readRosters();
-  select.innerHTML = '<option value="">Hent hold...</option>' + Object.keys(rosters).map(n => `<option value="${n}">${n}</option>`).join('');
+function hentOpstilling(navn) {
+  const alle = readOpstillinger();
+  if (!erOpstilling(alle[navn])) {
+    alert('Den opstilling kunne ikke læses.');
+    opdaterOpstillingsListe();
+    return;
+  }
+  anvendOpstilling(alle[navn]);
+  document.getElementById('lineup-name').value = navn;
+  opdaterOpstillingsListe(navn);
 }
 
-document.getElementById('save-roster-btn').onclick = saveRoster;
-document.getElementById('delete-roster-btn').onclick = deleteRoster;
-document.getElementById('roster-select').onchange = function() {
-  if (this.value) loadRoster(this.value);
+function sletOpstilling() {
+  const navn = document.getElementById('lineup-select').value;
+  if (!navn) {
+    alert('Vælg først den opstilling der skal slettes.');
+    return;
+  }
+  if (!confirm('Slet opstillingen "' + navn + '"?')) return;
+  const alle = readOpstillinger();
+  delete alle[navn];
+  if (!writeJSON(OPSTILLINGER_KEY, alle)) return;
+  opdaterOpstillingsListe();
+  alert('"' + navn + '" er slettet.');
+}
+
+// Nyeste øverst, så den seneste kamp ligger først.
+function opstillingsNavne() {
+  const alle = readOpstillinger();
+  return Object.keys(alle)
+    .sort((a, b) => String(alle[b].gemt || '').localeCompare(String(alle[a].gemt || '')));
+}
+
+function opdaterOpstillingsListe(valgt) {
+  const select = document.getElementById('lineup-select');
+  if (!select) return;
+  const navne = opstillingsNavne();
+  select.innerHTML = '<option value="">Hent opstilling...</option>'
+    + navne.map(n => '<option value="' + tekst(n) + '">' + tekst(n) + '</option>').join('');
+  select.value = valgt && navne.includes(valgt) ? valgt : '';
+}
+
+// Tidligere gemte appen én enkelt opstilling uden navn. Tag den med over.
+function migrerGammelOpstilling() {
+  const gammel = readJSON('savedLineup', null);
+  if (!erOpstilling(gammel)) return;
+  const alle = readOpstillinger();
+  const navn = 'Tidligere opstilling';
+  if (navn in alle) return;
+  alle[navn] = Object.assign({}, gammel, { navn: navn, gemt: gammel.gemt || '' });
+  if (writeJSON(OPSTILLINGER_KEY, alle)) removeKey('savedLineup');
+}
+
+document.getElementById('save-lineup-btn').onclick = gemOpstilling;
+document.getElementById('delete-lineup-btn').onclick = sletOpstilling;
+document.getElementById('lineup-select').onchange = function() {
+  if (this.value) hentOpstilling(this.value);
+};
+document.getElementById('lineup-name').onkeydown = function(e) {
+  if (e.key === 'Enter') gemOpstilling();
 };
 
-document.getElementById('export-rosters-btn').onclick = function() {
-  const blob = new Blob([JSON.stringify(readRosters(), null, 2)], {type: 'application/json'});
+document.getElementById('export-lineups-btn').onclick = function() {
+  const alle = readOpstillinger();
+  if (Object.keys(alle).length === 0) {
+    alert('Der er ingen gemte opstillinger at eksportere.');
+    return;
+  }
+  const blob = new Blob([JSON.stringify(alle, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'teams_rosters.json';
+  a.download = 'opstillinger.json';
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {
@@ -992,43 +1074,40 @@ document.getElementById('export-rosters-btn').onclick = function() {
   }, 0);
 };
 
-document.getElementById('import-rosters-btn').onclick = function() {
-  document.getElementById('import-rosters-input').click();
+document.getElementById('import-lineups-btn').onclick = function() {
+  document.getElementById('import-lineups-input').click();
 };
 
-document.getElementById('import-rosters-input').onchange = function(e) {
+document.getElementById('import-lineups-input').onchange = function(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = function(evt) {
     try {
-      const imported = JSON.parse(evt.target.result);
+      const indlaest = JSON.parse(evt.target.result);
       const gyldige = {};
-      if (imported && typeof imported === 'object' && !Array.isArray(imported)) {
-        Object.keys(imported).forEach(navn => {
-          if (Array.isArray(imported[navn])) gyldige[navn] = imported[navn];
+      if (indlaest && typeof indlaest === 'object' && !Array.isArray(indlaest)) {
+        Object.keys(indlaest).forEach(navn => {
+          if (erOpstilling(indlaest[navn])) gyldige[navn] = indlaest[navn];
         });
       }
       const antal = Object.keys(gyldige).length;
       if (antal === 0) {
-        alert('Filen indeholder ingen hold appen kan læse.');
+        alert('Filen indeholder ingen opstillinger appen kan læse.');
         return;
       }
-      const rosters = readRosters();
-      const overskrives = Object.keys(gyldige).filter(navn => navn in rosters);
+      const alle = readOpstillinger();
+      const overskrives = Object.keys(gyldige).filter(navn => navn in alle);
       if (overskrives.length && !confirm(
-        `Følgende hold findes i forvejen og bliver overskrevet:
-
-${overskrives.join(', ')}
-
-Fortsæt?`)) {
+        'Følgende opstillinger findes i forvejen og bliver overskrevet:\n\n'
+        + overskrives.join(', ') + '\n\nFortsæt?')) {
         return;
       }
-      if (!writeJSON('rosters', { ...rosters, ...gyldige })) return;
-      updateRosterSelect();
-      alert(`${antal} hold importeret.`);
+      if (!writeJSON(OPSTILLINGER_KEY, Object.assign({}, alle, gyldige))) return;
+      opdaterOpstillingsListe();
+      alert(antal + (antal === 1 ? ' opstilling importeret.' : ' opstillinger importeret.'));
     } catch {
-      alert('Kunne ikke importere holdene.');
+      alert('Kunne ikke læse filen.');
     }
   };
   reader.readAsText(file);
@@ -1093,12 +1172,19 @@ if (removeJerseyBtn) {
   };
 }
 
+const BANESTILE = ['classic', 'modern-diagonal', 'realistic-vertical', 'checkerboard', 'radial', 'flat', 'realistic-image'];
+
+function saetBanestil(stil) {
+  const fieldContainer = document.querySelector('.field-container');
+  if (!fieldContainer) return;
+  fieldContainer.classList.remove(...BANESTILE);
+  fieldContainer.classList.add(BANESTILE.includes(stil) ? stil : 'classic');
+}
+
 function setupFieldStyleRadios() {
   document.querySelectorAll('input[name="field-style"]').forEach(radio => {
     radio.addEventListener('change', function() {
-      const fieldContainer = document.querySelector('.field-container');
-      fieldContainer.classList.remove('classic', 'modern-diagonal', 'realistic-vertical', 'checkerboard', 'radial', 'flat');
-      fieldContainer.classList.add(this.value);
+      saetBanestil(this.value);
     });
   });
 }
@@ -1138,8 +1224,7 @@ window.onload = () => {
   vaelgFormation(readText('selectedFormation', '') || window.STANDARD_FORMATION || '442');
   setupFieldStyleRadios();
   setupFormationSelect();
-  document.getElementById('save-lineup-btn').onclick = saveLineup;
-  document.getElementById('load-lineup-btn').onclick = loadLineup;
+  migrerGammelOpstilling();
+  opdaterOpstillingsListe();
   loadPlayers();
-  updateRosterSelect();
 };
