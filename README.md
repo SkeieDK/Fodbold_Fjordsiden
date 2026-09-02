@@ -31,6 +31,10 @@ Den markering huskes i browseren, indtil du fjerner den igen.
 
 Bænken har tre pladser, svarende til seriefodbold.
 
+Egne sponsorlogoer lægges ind under **Logoer** og vises i banens nederste
+venstre hjørne, bag spillerne. **Fjern logoer** ruller tilbage til
+`billeder/sponsor.png`.
+
 ## Gem en opstilling per kamp
 
 Skriv et navn — fx `Freja ude` — og tryk **Gem**. Hele holdkortet gemmes:

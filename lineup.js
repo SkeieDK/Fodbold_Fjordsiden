@@ -271,19 +271,16 @@ function loadPlayers() {
   const field = document.querySelector('.field');
   field.innerHTML = '';
   opdaterStandardLogo();
-  if (sponsorLogos.length > 0) {
-    sponsorLogos.forEach((src, i) => {
-      const img = document.createElement('img');
-      img.src = src;
-      img.className = 'sponsor-logo-multi';
-      img.style.left = `${20 + i * 80}px`;
-      img.style.top = '18px';
-      img.style.position = 'absolute';
-      img.style.height = '60px';
-      img.style.zIndex = 2;
-      field.appendChild(img);
-    });
-  }
+  opdaterLogoKnap();
+  // Logoerne ligger i nederste venstre hjørne, hvor der aldrig står spillere,
+  // og bag dem — så de hverken dækker et navn eller står i vejen for et træk.
+  sponsorLogos.forEach((src, i) => {
+    const img = document.createElement('img');
+    img.src = src;
+    img.className = 'felt-logo';
+    img.style.left = `${14 + i * 92}px`;
+    field.appendChild(img);
+  });
   const width = field.offsetWidth || 600;
   const height = field.offsetHeight || 600;
   const { width: pW, height: pH } = getPlayerDimensions();
@@ -972,6 +969,7 @@ function anvendOpstilling(data) {
       logoPreview.appendChild(img);
     });
   }
+  opdaterLogoKnap();
 
   const stil = data.fieldStyle || 'classic';
   document.querySelectorAll('input[name="field-style"]').forEach(radio => {
@@ -1199,14 +1197,33 @@ if (jerseyColorPicker) {
 let sponsorLogos = [];
 const logoUpload = document.getElementById('logo-upload');
 const logoPreview = document.getElementById('logo-preview');
+const removeLogosBtn = document.getElementById('remove-logos-btn');
+
+// Fjern-knappen vises kun når der er noget at fjerne.
+function opdaterLogoKnap() {
+  if (removeLogosBtn) removeLogosBtn.style.display = sponsorLogos.length > 0 ? '' : 'none';
+}
+
+function fjernLogoer() {
+  sponsorLogos = [];
+  if (logoPreview) logoPreview.innerHTML = '';
+  if (logoUpload) logoUpload.value = '';
+  opdaterLogoKnap();
+  loadPlayers();
+}
+
+if (removeLogosBtn) removeLogosBtn.onclick = fjernLogoer;
+
 if (logoUpload) {
   logoUpload.addEventListener('change', function(e) {
     sponsorLogos = [];
     logoPreview.innerHTML = '';
+    opdaterLogoKnap();
     Array.from(e.target.files).forEach(file => {
       laesBilledeSkaleret(file, MAKS_LOGO, function(data) {
         if (!data) return;
         sponsorLogos.push(data);
+        opdaterLogoKnap();
         const img = document.createElement('img');
         img.src = data;
         img.className = 'sponsor-logo-multi';

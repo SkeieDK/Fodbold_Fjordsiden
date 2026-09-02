@@ -217,6 +217,34 @@ module.exports = async function () {
     check('og kommer frem igen når de fjernes', !logo.classList.contains('skjult'));
   }
 
+  section('Logoer spærrer ikke for spillerne og kan fjernes');
+  {
+    const { w, d } = boot();
+    check('fjern-knappen er skjult uden logoer',
+      d.getElementById('remove-logos-btn').style.display === 'none');
+
+    w.eval("sponsorLogos = ['data:image/png;base64,AAA', 'data:image/png;base64,BBB']; loadPlayers();");
+    const feltLogoer = [...d.querySelectorAll('.field .felt-logo')];
+    check('begge logoer tegnes på banen', feltLogoer.length === 2, String(feltLogoer.length));
+    check('fjern-knappen er dukket op', d.getElementById('remove-logos-btn').style.display !== 'none');
+
+    // Placeringen styres af CSS i nederste hjørne; kun x-forskydningen sættes i JS.
+    check('logoerne placeres ikke oppe i angrebslinjen',
+      feltLogoer.every(l => l.style.top === '' && l.style.zIndex === ''),
+      feltLogoer.map(l => 'top=' + l.style.top + ' z=' + l.style.zIndex).join(' | '));
+    check('de forskydes vandret ved siden af hinanden',
+      feltLogoer[0].style.left === '14px' && feltLogoer[1].style.left === '106px',
+      feltLogoer.map(l => l.style.left).join(', '));
+
+    d.getElementById('remove-logos-btn').click();
+    check('klik fjerner logoerne', w.eval('sponsorLogos.length') === 0);
+    check('de er væk fra banen', d.querySelectorAll('.field .felt-logo').length === 0);
+    check('standardlogoet kommer frem igen',
+      !d.querySelector('.field-container .sponsor-logo').classList.contains('skjult'));
+    check('fjern-knappen skjules igen', d.getElementById('remove-logos-btn').style.display === 'none');
+    check('forhåndsvisningen er ryddet', d.getElementById('logo-preview').innerHTML === '');
+  }
+
   section('Banestil kan skiftes væk fra baggrundsfoto');
   {
     const { w, d } = boot();

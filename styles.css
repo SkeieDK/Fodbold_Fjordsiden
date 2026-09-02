@@ -46,7 +46,7 @@ body > div[style*="display: flex"] {
   margin-right: 8px;
 }
 
-.save-btn, .load-btn, #export-image-btn, #delete-lineup-btn, #export-lineups-btn, #import-lineups-btn, #remove-jersey-img {
+.save-btn, .load-btn, #export-image-btn, #remove-logos-btn, #delete-lineup-btn, #export-lineups-btn, #import-lineups-btn, #remove-jersey-img {
   background: #0084ff;
   color: #fff;
   border: none;
@@ -59,7 +59,7 @@ body > div[style*="display: flex"] {
   transition: background 0.2s;
 }
 
-.save-btn:hover, .load-btn:hover, #export-image-btn:hover, #delete-lineup-btn:hover, #export-lineups-btn:hover, #import-lineups-btn:hover, #remove-jersey-img:hover {
+.save-btn:hover, .load-btn:hover, #export-image-btn:hover, #remove-logos-btn:hover, #delete-lineup-btn:hover, #export-lineups-btn:hover, #import-lineups-btn:hover, #remove-jersey-img:hover {
   background: #005fa3;
 }
 
@@ -101,12 +101,22 @@ select {
   display: none;
 }
 
-.sponsor-logo {
+/* Sponsorlogoer står i nederste venstre hjørne, hvor ingen formation placerer
+   en spiller, og bag spillerne — så de aldrig dækker et navn eller spærrer for
+   et træk. Før lå de øverst til venstre, oven i angrebslinjen. */
+.sponsor-logo,
+.felt-logo {
   position: absolute;
-  top: 18px;
-  left: 18px;
-  height: 60px;
-  z-index: 2;
+  bottom: 12px;
+  height: 46px;
+  max-width: 110px;
+  object-fit: contain;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sponsor-logo {
+  left: 14px;
 }
 
 .field-container {
@@ -322,8 +332,16 @@ select {
   margin-bottom: 4px;
 }
 
-.sponsor-logo-multi {
-max-width: 200px;
+#logo-preview {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+#logo-preview .sponsor-logo-multi {
+  max-height: 40px;
+  max-width: 90px;
+  object-fit: contain;
 }
 
 /* --- Spillertrup-panelet --- */
