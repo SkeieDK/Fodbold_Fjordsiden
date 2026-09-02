@@ -33,6 +33,20 @@
     <label>Logoer: <input type="file" id="logo-upload" accept="image/*" multiple></label>
     <div id="logo-preview"></div>
   </div>
+  <div class="kampinfo-group">
+    <span class="kampinfo-label">Kamp:</span>
+    <input type="text" id="kamp-holdnavn" value="Fjordsiden" maxlength="30" size="12">
+    <select id="kamp-udehjemme">
+      <option value="ude">ude mod</option>
+      <option value="hjemme">hjemme mod</option>
+    </select>
+    <input type="text" id="kamp-modstander" placeholder="Modstander" maxlength="40" size="14">
+    <input type="date" id="kamp-dato">
+    <label>Kampstart <input type="time" id="kamp-tid"></label>
+    <label>Mødetid <input type="time" id="kamp-moedetid"></label>
+    <input type="text" id="kamp-sted" placeholder="Sted" maxlength="60" size="18">
+    <button id="export-image-btn" class="save-btn">Download billede</button>
+  </div>
   <div class="lineup-group">
     <span class="lineup-label">Opstillinger:</span>
     <input type="text" id="lineup-name" placeholder="Navn, fx Freja ude" maxlength="40">
@@ -59,6 +73,7 @@
 
 <script src="playerNames.js" defer></script>
 <script src="formations.js" defer></script>
+<script src="eksport.js" defer></script>
 <script src="lineup.js" defer></script>
 </body>
 </html>

@@ -287,36 +287,12 @@ function loadPlayers() {
   const width = field.offsetWidth || 600;
   const height = field.offsetHeight || 600;
   const { width: pW, height: pH } = getPlayerDimensions();
-  const minVGap = pH * 0.6;
-  const padY = pH * 0.4;
-  const keeperYOffset = pH * 0.4;
-  const usableH = height - padY * 2 - keeperYOffset;
-  let formationKey = document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
-  const lines = getFormationLines(formationKey);
-  const finjuster = getFormationFinjuster(formationKey);
-  const totalLines = lines.length;
-  const lineYs = [];
-  for (let i = 0; i < totalLines; ++i) {
-    let y;
-    if (i === 0) y = 0.98;
-    else if (i === totalLines - 1) y = 0.08;
-    else y = 0.98 - (i * (0.90 / (totalLines - 1)));
-    if (i === 0) lineYs.push(padY + y * usableH - keeperYOffset);
-    else lineYs.push(padY + y * usableH);
-  }
-  lines.forEach((line, lineIdx) => {
-    const n = line.length;
-    const gap = pW * 1.2;
-    const lineWidth = (n - 1) * gap + n * pW;
-    const startX = (width - lineWidth) / 2 + pW / 2;
-    line.forEach((playerIdx, i) => {
-      let px = startX + i * (pW + gap) - pW / 2;
-      let py = lineYs[lineIdx];
-      const ryk = finjuster[playerIdx];
-      if (ryk) {
-        px += (ryk.dx || 0) / 100 * width;
-        py += (ryk.dy || 0) / 100 * height;
-      }
+  // Positionerne regnes ud i formations.js, så banen og billedeksporten
+  // altid viser præcis den samme opstilling.
+  getSpillerPositioner(aktuelFormation(), width, height, pW, pH).forEach(pos => {
+      const playerIdx = pos.playerIdx;
+      const px = pos.x;
+      const py = pos.y;
       const player = lineup[playerIdx];
       player.x = px;
       player.y = py;
@@ -401,7 +377,6 @@ function loadPlayers() {
         createPlayerEditor(playerDiv, playerIdx);
       };
       field.appendChild(playerDiv);
-    });
   });
   renderBenchAndReserves();
   renderRosterPanel();
@@ -675,15 +650,11 @@ function getPlayerDimensions() {
 }
 
 // Formationerne er defineret i formations.js.
-function getFormationLines(formationKey) {
-  if (typeof window.formationLines === 'function') return window.formationLines(formationKey);
-  return [[0], [1,2,3,4], [5,6,7,8], [9,10]];
-}
-
-// Valgfri ryk pr. spiller, til formationer hvor en kæde ikke står på række.
-function getFormationFinjuster(formationKey) {
-  if (typeof window.formationFinjuster === 'function') return window.formationFinjuster(formationKey);
-  return {};
+function getSpillerPositioner(formationKey, bredde, hoejde, pW, pH) {
+  if (typeof window.beregnSpillerPositioner === 'function') {
+    return window.beregnSpillerPositioner(formationKey, bredde, hoejde, pW, pH);
+  }
+  return [];
 }
 
 // Standardlogoet fra HTML bliver stående, indtil der uploades egne logoer.
@@ -901,11 +872,47 @@ function aktuelFormation() {
   return document.getElementById('formation-select')?.value || window.STANDARD_FORMATION || '442';
 }
 
+// --- Kampinfo ---
+// Hører til den enkelte kamp og gemmes derfor sammen med opstillingen.
+// Bruges også som overskrift på det billede der deles.
+
+const KAMPINFO_FELTER = {
+  holdnavn: 'kamp-holdnavn',
+  udehjemme: 'kamp-udehjemme',
+  modstander: 'kamp-modstander',
+  dato: 'kamp-dato',
+  tid: 'kamp-tid',
+  moedetid: 'kamp-moedetid',
+  sted: 'kamp-sted'
+};
+
+const KAMPINFO_STANDARD = { holdnavn: 'Fjordsiden', udehjemme: 'ude' };
+
+function laesKampinfo() {
+  const ud = {};
+  Object.keys(KAMPINFO_FELTER).forEach(felt => {
+    const el = document.getElementById(KAMPINFO_FELTER[felt]);
+    ud[felt] = el ? el.value : '';
+  });
+  return ud;
+}
+
+function saetKampinfo(info) {
+  const kilde = info && typeof info === 'object' ? info : {};
+  Object.keys(KAMPINFO_FELTER).forEach(felt => {
+    const el = document.getElementById(KAMPINFO_FELTER[felt]);
+    if (el) el.value = kilde[felt] != null && kilde[felt] !== ''
+      ? kilde[felt]
+      : (KAMPINFO_STANDARD[felt] || '');
+  });
+}
+
 // Alt hvad der skal til for at gendanne holdkortet præcis som det stod.
 function opstillingFraAppen(navn) {
   return {
     navn,
     gemt: new Date().toISOString(),
+    kampinfo: laesKampinfo(),
     formation: aktuelFormation(),
     fieldStyle: aktuelFieldStyle(),
     jerseyColor: globalJerseyColor,
@@ -948,6 +955,7 @@ function anvendOpstilling(data) {
   }
   bench = normaliserPladser(data.bench, ANTAL_BAENK, tomBaenkeplads);
   reserves = normaliserPladser(data.reserves, ANTAL_RESERVER, tomReserveplads);
+  saetKampinfo(data.kampinfo);
 
   jerseyImageDataUrl = data.jerseyImage || null;
   if (removeJerseyBtn) removeJerseyBtn.style.display = jerseyImageDataUrl ? '' : 'none';
@@ -1045,6 +1053,65 @@ function migrerGammelOpstilling() {
   alle[navn] = Object.assign({}, gammel, { navn: navn, gemt: gammel.gemt || '' });
   if (writeJSON(OPSTILLINGER_KEY, alle)) removeKey('savedLineup');
 }
+
+// --- Billedeksport ---
+
+// Kun spillere der faktisk er sat på; tomme pladser skal ikke med i billedet.
+function eksportNavn(p) {
+  if (playerKey(p) === '') return '';
+  return p.nickname || `${p.firstName || ''} ${p.surName || ''}`.trim();
+}
+
+function eksportData() {
+  return {
+    formation: aktuelFormation(),
+    banestil: aktuelFieldStyle(),
+    troejefarve: globalJerseyColor,
+    kampinfo: laesKampinfo(),
+    spillere: lineup.map(p => ({
+      nummer: p.number,
+      navn: p.nickname || `${p.firstName || ''} ${p.surName || ''}`.trim(),
+      billede: p.image || jerseyImageDataUrl || ''
+    })),
+    baenk: bench.map(eksportNavn).filter(Boolean),
+    reserver: reserves.map(eksportNavn).filter(Boolean),
+    klublogo: 'billeder/FKF-LOGO.png',
+    banefoto: 'billeder/half-field.png',
+    sponsorlogoer: sponsorLogos.length ? sponsorLogos : ['billeder/sponsor.png']
+  };
+}
+
+function eksporterBillede() {
+  if (typeof window.tegnOpstillingsbillede !== 'function') {
+    alert('Billedeksporten kunne ikke indlæses.');
+    return Promise.resolve(null);
+  }
+  const data = eksportData();
+  return window.tegnOpstillingsbillede(data).then(resultat => {
+    if (!resultat || !resultat.url) {
+      alert('Billedet kunne ikke laves i denne browser.');
+      return null;
+    }
+    const a = document.createElement('a');
+    a.href = resultat.url;
+    a.download = window.eksportFilnavn ? window.eksportFilnavn(data.kampinfo) : 'opstilling.png';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => document.body.removeChild(a), 0);
+    if (resultat.manglerLogoer) {
+      alert('Billedet er hentet, men uden klub- og sponsorlogo.\n\n'
+        + 'Browseren spærrer for at bruge billeder fra disken, når siden åbnes '
+        + 'direkte som en fil. Logoerne kommer med, hvis du i stedet uploader '
+        + 'dem under "Logoer", eller åbner siden gennem en lokal webserver.');
+    }
+    return resultat.url;
+  }).catch(() => {
+    alert('Billedet kunne ikke laves.');
+    return null;
+  });
+}
+
+document.getElementById('export-image-btn').onclick = function() { eksporterBillede(); };
 
 document.getElementById('save-lineup-btn').onclick = gemOpstilling;
 document.getElementById('delete-lineup-btn').onclick = sletOpstilling;

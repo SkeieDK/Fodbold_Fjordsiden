@@ -42,6 +42,26 @@ og de vises med den nyeste øverst.
 med **Importér**. Det er indtil videre måden at flytte opstillinger mellem to
 computere — de gemmes ellers kun i den browser du sidder ved.
 
+## Download billede til Messenger og Facebook
+
+Udfyld modstander, dato, kampstart, mødetid og sted under **Kamp**, og tryk
+**Download billede**. Du får en færdig grafik på 1080 × 1350 — det format
+Facebook og Instagram viser størst — med kampinfo øverst, opstillingen på
+banen, og bænk, reserver og sponsor nederst. Kontrolpanelet kommer ikke med.
+
+Kampinfoen gemmes sammen med opstillingen, så en hentet kamp har det hele med.
+
+Billedet tegnes af browseren selv, uden internet og uden eksterne biblioteker.
+Én ting at vide: åbner du siden direkte som en fil (`file://`), spærrer
+browseren for at bruge billeder fra disken i sådan en tegning. Så kommer klub-
+og sponsorlogo ikke med, og appen siger det til dig. Det løses enten ved at
+uploade logoerne under **Logoer**, eller ved at åbne siden gennem en lokal
+webserver:
+
+```powershell
+npx serve .
+```
+
 ## Tilføj en formation
 
 Formationerne står i `formations.js`. En ny formation er én linje, hvor
@@ -76,7 +96,8 @@ selve appen kører uden afhængigheder.
 | --- | --- |
 | `formation.html` | Siden og kontrolpanelet |
 | `lineup.js` | Al logik: optegning, træk og slip, spiller-editor, gem/hent |
-| `formations.js` | Formationerne |
+| `formations.js` | Formationerne og hvor spillerne står på banen |
+| `eksport.js` | Tegner opstillingen som billede |
 | `playerNames.js` | Spillertruppen (ikke i git) |
 | `styles.css` | Udseende |
 | `billeder/sponsor.png` | Sponsorlogo — læg et nyt billede med samme navn for at skifte |

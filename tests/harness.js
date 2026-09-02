@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -32,20 +32,31 @@ function check(navn, ok, ekstra) {
 //   w.__confirm   styrer hvad confirm() svarer
 function boot(opts = {}) {
   const html = read('formation.html').replace(/<script[^>]*><\/script>/g, '');
+  // jsdom har intet canvas og larmer med "Not implemented" hver gang eksporten
+  // rører det. De beskeder dæmpes, men console.log/warn/error går stadig igennem,
+  // og script-fejl opsamles på w.__fejl, så de kan vises når en test fejler.
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.forwardTo(console, { jsdomErrors: 'none' });
   const dom = new JSDOM(html, {
     runScripts: 'dangerously',
     url: 'http://localhost/',
-    pretendToBeVisual: true
+    pretendToBeVisual: true,
+    virtualConsole
   });
   const w = dom.window;
   w.__alerts = [];
+  w.__fejl = [];
   w.__confirm = true;
+  w.addEventListener('error', e => {
+    const besked = String((e && e.message) || e);
+    if (!/Not implemented/.test(besked)) w.__fejl.push(besked);
+  });
   w.alert = besked => { w.__alerts.push(String(besked)); };
   w.confirm = () => w.__confirm;
 
   Object.entries(opts.storage || {}).forEach(([n, v]) => w.localStorage.setItem(n, v));
 
-  for (const fil of ['playerNames.js', 'formations.js', 'lineup.js']) {
+  for (const fil of ['playerNames.js', 'formations.js', 'eksport.js', 'lineup.js']) {
     const s = w.document.createElement('script');
     s.textContent = read(fil);
     w.document.body.appendChild(s);

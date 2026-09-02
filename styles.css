@@ -22,7 +22,7 @@ body > div[style*="display: flex"] {
   margin: 32px 0 18px 0;
 }
 
-.field-style-group, .formation-group, .jersey-upload-group, .lineup-group {
+.field-style-group, .formation-group, .jersey-upload-group, .lineup-group, .kampinfo-group {
   background: #23272f;
   border-radius: 10px;
   padding: 12px 18px;
@@ -34,7 +34,7 @@ body > div[style*="display: flex"] {
   margin-bottom: 8px;
 }
 
-.field-style-label, .formation-label, .lineup-label {
+.field-style-label, .formation-label, .lineup-label, .kampinfo-label {
   font-weight: bold;
   color: #fff;
   margin-right: 8px;
@@ -46,7 +46,7 @@ body > div[style*="display: flex"] {
   margin-right: 8px;
 }
 
-.save-btn, .load-btn, #delete-lineup-btn, #export-lineups-btn, #import-lineups-btn, #remove-jersey-img {
+.save-btn, .load-btn, #export-image-btn, #delete-lineup-btn, #export-lineups-btn, #import-lineups-btn, #remove-jersey-img {
   background: #0084ff;
   color: #fff;
   border: none;
@@ -59,8 +59,22 @@ body > div[style*="display: flex"] {
   transition: background 0.2s;
 }
 
-.save-btn:hover, .load-btn:hover, #delete-lineup-btn:hover, #export-lineups-btn:hover, #import-lineups-btn:hover, #remove-jersey-img:hover {
+.save-btn:hover, .load-btn:hover, #export-image-btn:hover, #delete-lineup-btn:hover, #export-lineups-btn:hover, #import-lineups-btn:hover, #remove-jersey-img:hover {
   background: #005fa3;
+}
+
+.kampinfo-group label {
+  color: #e0e0e0;
+  font-size: 0.95em;
+}
+
+input[type="date"], input[type="time"] {
+  background: #23272f;
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 0.95em;
 }
 
 input[type="text"], input[type="number"] {

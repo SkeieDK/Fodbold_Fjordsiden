@@ -31,9 +31,9 @@ const FORMATIONER = [
       5:  { dy: 11,  dx: 24 },   // 6'eren, bagest
       6:  { dy: 0,   dx: -14 },  // 7'eren, i midten
       7:  { dy: -11, dx: -22 },  // 8'eren, forrest af de tre
-      8:  { dy: 6,   dx: -11 },  // 9'eren, venstre kant
-      9:  { dy: -3 },            // 10'eren, forrest
-      10: { dy: 6,   dx: 11 }    // 11'eren, højre kant
+      8:  { dy: 9,   dx: -11 },  // 9'eren, venstre kant
+      9:  { dy: 0 },             // 10'eren, forrest
+      10: { dy: 9,   dx: 11 }    // 11'eren, højre kant
     }
   },
   { key: '4123',    label: '4-1-2-3',         lines: [1, 4, 1, 2, 3] },
@@ -79,9 +79,51 @@ function formationFinjuster(key) {
   return findFormation(key).finjuster || {};
 }
 
+// Regner ud hvor de elleve skal stå på en bane af en given størrelse.
+// Bruges både til banen på skærmen og til billedeksporten, så de to altid
+// viser det samme. x/y er spillerkortets øverste venstre hjørne.
+function beregnSpillerPositioner(key, bredde, hoejde, spillerBredde, spillerHoejde) {
+  const pW = spillerBredde;
+  const pH = spillerHoejde;
+  const lines = formationLines(key);
+  const finjuster = formationFinjuster(key);
+  const totalLines = lines.length;
+
+  // Kæderne fordeles jævnt mellem øverste og nederste kant. Der regnes med at
+  // spillerkortet er pH højt, så både målmanden nederst og angrebet øverst er
+  // helt inde på banen, og to kæder aldrig kan lande oven i hinanden.
+  const margin = pH * 0.12;
+  const spaend = Math.max(0, hoejde - pH - margin * 2);
+  const lineYs = [];
+  for (let i = 0; i < totalLines; ++i) {
+    const andel = totalLines > 1 ? i / (totalLines - 1) : 0;
+    lineYs.push(margin + spaend * (1 - andel));
+  }
+
+  const ud = [];
+  lines.forEach((line, lineIdx) => {
+    const n = line.length;
+    const gap = pW * 1.2;
+    const lineWidth = (n - 1) * gap + n * pW;
+    const startX = (bredde - lineWidth) / 2 + pW / 2;
+    line.forEach((playerIdx, i) => {
+      let x = startX + i * (pW + gap) - pW / 2;
+      let y = lineYs[lineIdx];
+      const ryk = finjuster[playerIdx];
+      if (ryk) {
+        x += (ryk.dx || 0) / 100 * bredde;
+        y += (ryk.dy || 0) / 100 * hoejde;
+      }
+      ud.push({ playerIdx, x, y });
+    });
+  });
+  return ud;
+}
+
 if (typeof window !== 'undefined') {
   window.FORMATIONER = GYLDIGE_FORMATIONER;
   window.STANDARD_FORMATION = STANDARD_FORMATION;
   window.formationLines = formationLines;
   window.formationFinjuster = formationFinjuster;
+  window.beregnSpillerPositioner = beregnSpillerPositioner;
 }
